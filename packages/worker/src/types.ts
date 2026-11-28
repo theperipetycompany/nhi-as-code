@@ -304,3 +304,70 @@ export interface CanaryRunRow {
   readonly checks_failed: number;
   readonly steps_json: string;
 }
+
+export interface OffboardingEventRow {
+  readonly id: string;
+  readonly org_id: string;
+  readonly subject_handle: string;
+  readonly subject_email_hash: string;
+  readonly affected_nhi_count: number;
+  readonly critical_nhi_count: number;
+  readonly playbook_r2_key: string;
+  readonly status: string;
+  readonly triggered_by: string;
+  readonly created_at: string;
+  readonly completed_at: string | null;
+}
+
+export interface AdminChecklistRow {
+  readonly id: string;
+  readonly done: number;
+  readonly note: string | null;
+  readonly updated_at: string;
+}
+
+export interface AdminChecklistItem {
+  readonly id: string;
+  readonly title: string;
+  readonly category: 'security' | 'launch' | 'growth' | 'billing';
+  readonly description: string;
+  readonly actionUrl?: string;
+  readonly done: boolean;
+  readonly note?: string;
+  readonly updatedAt?: string;
+}
+
+export interface AdminKpiSummary {
+  readonly totalOrgs: number;
+  readonly activeOrgs: number;
+  readonly publicTrustOrgs: number;
+  readonly freeOrgs: number;
+  readonly teamOrgs: number;
+  readonly growthOrgs: number;
+  readonly scaleOrgs: number;
+  readonly activeSubscriptions: number;
+  readonly mrrCents: number;
+  readonly arrCents: number;
+  readonly totalInstallations: number;
+  readonly activeInstallations: number;
+  readonly totalSnapshots: number;
+  readonly totalIdentities: number;
+  readonly staticKeyCount: number;
+  readonly openFindingsCount: number;
+  readonly criticalFindingsCount: number;
+  readonly remediationPrsTotal: number;
+  readonly remediationPrsOpened: number;
+  readonly remediationPrsMerged: number;
+  readonly offboardingEventsCount: number;
+  readonly auditEntriesCount: number;
+  readonly verifiedCheckpointsCount: number;
+  readonly brokenCheckpointsCount: number;
+  readonly webhookDeliveriesCount: number;
+}
+
+export interface AdminConfigCheck {
+  readonly key: string;
+  readonly label: string;
+  readonly status: 'ready' | 'optional' | 'missing';
+  readonly detail: string;
+}

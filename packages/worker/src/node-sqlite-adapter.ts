@@ -303,12 +303,17 @@ export async function createLocalEnv(
   const pathMod = await import('node:path');
   const urlMod = await import('node:url');
 
-  const migrationPath = pathMod.resolve(
+  const migrationsDir = pathMod.resolve(
     pathMod.dirname(urlMod.fileURLToPath(import.meta.url)),
-    '../../../migrations/0001_init.sql',
+    '../../../migrations',
   );
-  const migrationSql = await fsMod.readFile(migrationPath, 'utf8');
-  await db.exec(migrationSql);
+  const migrationFiles = (await fsMod.readdir(migrationsDir))
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  for (const file of migrationFiles) {
+    const migrationSql = await fsMod.readFile(pathMod.join(migrationsDir, file), 'utf8');
+    await db.exec(migrationSql);
+  }
 
   const artifacts = new MemoryR2Bucket();
   const keyPair = await generateEd25519KeyPair('nhi-local');

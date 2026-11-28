@@ -349,6 +349,56 @@ describe('Webhooks (GitHub & Polar), Hardened Admin Console, and Cron', () => {
     );
     assert.equal(missingOrgRes.status, 404);
 
+    // POST /admin/checklist/toggle persists founder checklist item in D1 & rejects unknown IDs (400)
+    const badChecklist = await handleRequest(
+      new Request('https://nhiascode.dev/admin/checklist/toggle', {
+        method: 'POST',
+        headers: {
+          Cookie: cookiePair,
+          Origin: 'https://nhiascode.dev',
+          'Sec-Fetch-Site': 'same-origin',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ _csrf: csrfToken, id: 'nonexistent_item', done: '1' }).toString(),
+      }),
+      local.env,
+    );
+    assert.equal(badChecklist.status, 400);
+
+    const okChecklist = await handleRequest(
+      new Request('https://nhiascode.dev/admin/checklist/toggle', {
+        method: 'POST',
+        headers: {
+          Cookie: cookiePair,
+          Origin: 'https://nhiascode.dev',
+          'Sec-Fetch-Site': 'same-origin',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          _csrf: csrfToken,
+          id: 'verify_public_packages',
+          done: '1',
+        }).toString(),
+      }),
+      local.env,
+    );
+    assert.equal(okChecklist.status, 303);
+    assert.equal(okChecklist.headers.get('location'), '/admin?flash=checklist_updated');
+
+    const checklistDash = await handleRequest(
+      new Request('https://nhiascode.dev/admin?flash=checklist_updated', {
+        headers: { Cookie: cookiePair },
+      }),
+      local.env,
+    );
+    assert.equal(checklistDash.status, 200);
+    assert.equal(checklistDash.headers.get('x-robots-tag'), 'noindex, nofollow');
+    const checklistHtml = await checklistDash.text();
+    assert.match(checklistHtml, /CEO Command Center/);
+    assert.match(checklistHtml, /Founder Execution Checklist/);
+    assert.match(checklistHtml, /1 \/ 8 Done/);
+    assert.match(checklistHtml, /Production Configuration Readiness/);
+
     // POST /admin/canary with valid cookie + Origin + CSRF -> 303 PRG redirect to /admin?flash=canary_ok (L-11)
     const okCanary = await handleRequest(
       new Request('https://nhiascode.dev/admin/canary', {

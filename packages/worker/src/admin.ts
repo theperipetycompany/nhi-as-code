@@ -1,5 +1,5 @@
 /**
- * Hardened `/admin` Operator Console Controller (INV-3, INV-6, CR-22, CR-29, CR-55, CR-56, L-11).
+ * Hardened `/admin` CEO Command Center Controller (INV-3, INV-6, CR-22, CR-29, CR-55, CR-56, L-11).
  *
  * SECURITY CONTROLS:
  * 1. Fails CLOSED with HTTP 503 if `ADMIN_DASHBOARD_TOKEN` is unset or < 32 characters.
@@ -10,7 +10,7 @@
  * 5. Per-IP rate limiting via D1 `rate_limits` (NO unauthenticated global lockout bucket — CR-22).
  * 6. All POST mutations enforce fail-closed same-origin check + constant-time CSRF token + PRG `303 See Other` (L-11).
  * 7. Paginated single-query org posture + cached `audit_log_checkpoints` view (eliminates N+1 — CR-29).
- * 8. `script-src 'none'` CSP and `Cache-Control: no-store` on every `/admin` response.
+ * 8. `script-src 'none'` CSP, `X-Robots-Tag: noindex, nofollow`, and `Cache-Control: no-store` on every `/admin` response.
  */
 
 import {
@@ -35,16 +35,27 @@ import {
   appendAdminAuditLog,
   appendAuditLog,
   createAdminSession,
+  getAdminKpiSummary,
   getOrgById,
   isAdminSessionActive,
+  listAdminAuditLogs,
+  listAdminChecklist,
   listCanaryRuns,
+  listGitHubInstallations,
+  listOffboardingEvents,
   listOrgsWithLatestPosture,
   listRecentAuditLogs,
   listRemediationPrs,
   listSubscriptions,
+  resolveSigningKeys,
   revokeAdminSession,
+  setAdminChecklistItem,
 } from './storage.ts';
-import type { WorkerEnv } from './types.ts';
+import type {
+  AdminChecklistItem,
+  AdminConfigCheck,
+  WorkerEnv,
+} from './types.ts';
 import { renderAdminDashboardHtml, renderAdminLoginHtml } from './web/admin-ui.ts';
 
 const MIN_ADMIN_TOKEN_LEN = 32;
@@ -55,7 +66,201 @@ const ALLOWED_FLASH_MESSAGES: Readonly<Record<string, string>> = {
   canary_ok: 'Synthetic canary finished: ALL CHECKS PASSED.',
   canary_fail: 'Synthetic canary finished: FAILURES DETECTED.',
   trust_updated: 'Updated public trust portal setting.',
+  checklist_updated: 'Saved Founder Execution Checklist item to Cloudflare D1.',
 };
+
+// ---------------------------------------------------------------------------
+// Default 8 Founder / CEO Execution Checklist Items (Merged with D1 `admin_checklist`)
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_ADMIN_CHECKLIST: ReadonlyArray<
+  Omit<AdminChecklistItem, 'done' | 'note' | 'updatedAt'>
+> = [
+  {
+    id: 'backup_delete_local_secrets',
+    title: 'Back up & delete local GitHub App .pem and .env.local copies',
+    category: 'security',
+    description:
+      'Store ~/.secrets/nhi-as-code.pem and production secrets in your password vault (already pushed to Cloudflare Workers) and shred local disk copies.',
+    actionUrl: 'https://github.com/settings/apps/nhi-as-code',
+  },
+  {
+    id: 'verify_resend_domain',
+    title: 'Confirm Resend domain nhiascode.dev Verified & test alert delivery',
+    category: 'security',
+    description:
+      'Verify DKIM/SPF/DMARC status is green in Resend and confirm security@, billing@, and abuse@nhiascode.dev email routing delivers cleanly.',
+    actionUrl: 'https://resend.com/domains',
+  },
+  {
+    id: 'verify_public_packages',
+    title: 'Verify npm @nhiascode packages & GitHub Marketplace Action v1.0.1',
+    category: 'launch',
+    description:
+      'Confirm live npx @nhiascode/cli demo, npx @nhiascode/mcp-server, and GitHub Marketplace listing under Security & Code quality.',
+    actionUrl:
+      'https://github.com/marketplace/actions/nhi-as-code-ci-supply-chain-non-human-identity-auditor',
+  },
+  {
+    id: 'seed_dogfood_org',
+    title: 'Dogfood GitHub App on theperipetycompany & enable showcase Trust Portal',
+    category: 'launch',
+    description:
+      'Install the NHI-as-Code GitHub App on a public repo, ingest a live metadata-only digest, and optionally set PUBLIC_SHOWCASE_ORG_SLUG.',
+    actionUrl: 'https://github.com/apps/nhi-as-code/installations/new',
+  },
+  {
+    id: 'configure_canary_webhook',
+    title: 'Configure CANARY_WEBHOOK_URL for automated failure paging',
+    category: 'security',
+    description:
+      'Set an HTTPS Slack/Discord/PagerDuty webhook secret so daily 03:00 UTC synthetic canary or audit-chain alerts page immediately.',
+    actionUrl: 'https://dash.cloudflare.com',
+  },
+  {
+    id: 'launch_distribution_post',
+    title: 'Publish launch post featuring zero-secret browser workflow scanner',
+    category: 'growth',
+    description:
+      'Share nhiascode.dev browser CI supply-chain / GhostAction scanner, zero-dependency CLI, and MCP server on Show HN and security communities.',
+    actionUrl: 'https://nhiascode.dev/',
+  },
+  {
+    id: 'first_paying_polar_org',
+    title: 'Close first paying Polar.sh org & verify webhook tier upgrade',
+    category: 'billing',
+    description:
+      'Verify end-to-end Polar checkout (Team $249 / Growth $599 / Scale $1,299), HMAC tenant binding, and automatic org tier upgrade in D1.',
+    actionUrl: 'https://polar.sh/dashboard/the-peripety-company-llc',
+  },
+  {
+    id: 'github_verified_publisher_100',
+    title: 'At 100+ installs: apply for GitHub Verified Publisher & SOC 2 review',
+    category: 'billing',
+    description:
+      'Apply for GitHub Marketplace Verified Publisher badge at 100+ installs and schedule formal E&O / SOC 2 Type II readiness review.',
+    actionUrl: 'https://github.com/settings/apps/nhi-as-code/advanced',
+  },
+];
+
+const ALLOWED_CHECKLIST_IDS = new Set(DEFAULT_ADMIN_CHECKLIST.map((item) => item.id));
+
+function isLiveHttpsUrl(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  return (
+    trimmed.startsWith('https://') &&
+    !trimmed.includes('placeholder-') &&
+    !trimmed.includes('replace-with-') &&
+    !trimmed.includes('.example.invalid')
+  );
+}
+
+function buildConfigReadinessChecks(env: WorkerEnv): AdminConfigCheck[] {
+  const signing = resolveSigningKeys(env);
+  const hasSalt =
+    (env.ORG_FINGERPRINT_SALT?.length ?? 0) >= 16 || (env.FINGERPRINT_HMAC_SALT?.length ?? 0) >= 16;
+  const hasPepper = (env.API_KEY_PEPPER?.length ?? 0) >= 16;
+  const hasGhApp = Boolean(
+    env.GITHUB_APP_ID?.trim() &&
+      env.GITHUB_PRIVATE_KEY_PEM?.includes('PRIVATE KEY') &&
+      env.GITHUB_WEBHOOK_SECRET?.trim(),
+  );
+  const hasGhOauth = Boolean(
+    env.GITHUB_OAUTH_CLIENT_ID?.trim() && env.GITHUB_OAUTH_CLIENT_SECRET?.trim(),
+  );
+  const hasPolarProducts = Boolean(
+    env.POLAR_TEAM_PRODUCT_ID?.trim() &&
+      env.POLAR_GROWTH_PRODUCT_ID?.trim() &&
+      env.POLAR_SCALE_PRODUCT_ID?.trim(),
+  );
+  const hasPolarUrls =
+    isLiveHttpsUrl(env.POLAR_TEAM_CHECKOUT_URL) &&
+    isLiveHttpsUrl(env.POLAR_GROWTH_CHECKOUT_URL) &&
+    isLiveHttpsUrl(env.POLAR_SCALE_CHECKOUT_URL);
+  const hasPolarSecrets = Boolean(
+    env.POLAR_WEBHOOK_SECRET?.trim() && env.POLAR_CHECKOUT_SIGNING_SECRET?.trim(),
+  );
+  const hasResend = Boolean(env.RESEND_API_KEY?.trim());
+  const hasCanaryHook = isLiveHttpsUrl(env.CANARY_WEBHOOK_URL);
+  const x402Enabled = env.ENABLE_X402 === 'true';
+  const hasX402Config = Boolean(
+    env.X402_PAY_TO_ADDRESS?.trim() && isLiveHttpsUrl(env.X402_FACILITATOR_URL),
+  );
+
+  return [
+    {
+      key: 'd1_r2',
+      label: 'Cloudflare D1 & R2 Bindings',
+      status: env.DB && env.ARTIFACTS ? 'ready' : 'missing',
+      detail: env.DB && env.ARTIFACTS ? 'DB + ARTIFACTS bound' : 'Missing D1 or R2 binding',
+    },
+    {
+      key: 'ed25519',
+      label: 'Ed25519 JWKS Signing Keypair',
+      status: signing ? 'ready' : 'missing',
+      detail: signing ? `Active kid=${signing.keyId}` : 'Invalid or missing Ed25519 JWK pair',
+    },
+    {
+      key: 'salts',
+      label: 'Fingerprint Salt & API Key Pepper',
+      status: hasSalt && hasPepper ? 'ready' : hasSalt ? 'optional' : 'missing',
+      detail:
+        hasSalt && hasPepper
+          ? 'HMAC salt & API key pepper active'
+          : hasSalt
+            ? 'HMAC salt active; API_KEY_PEPPER optional'
+            : 'Missing cryptographic salt',
+    },
+    {
+      key: 'github_app',
+      label: 'GitHub App & Webhook Verification',
+      status: hasGhApp ? 'ready' : 'missing',
+      detail: hasGhApp
+        ? 'App ID, RSA PEM & webhook HMAC configured'
+        : 'Missing App ID, PEM key, or webhook secret',
+    },
+    {
+      key: 'github_oauth',
+      label: 'GitHub OAuth Installation Ownership',
+      status: hasGhOauth ? 'ready' : 'missing',
+      detail: hasGhOauth
+        ? 'User-to-Server OAuth client configured'
+        : 'Missing GITHUB_OAUTH_CLIENT_ID / SECRET',
+    },
+    {
+      key: 'polar_billing',
+      label: 'Polar.sh Billing (3 Tiers + Webhooks)',
+      status: hasPolarProducts && hasPolarUrls && hasPolarSecrets ? 'ready' : 'missing',
+      detail:
+        hasPolarProducts && hasPolarUrls && hasPolarSecrets
+          ? 'Team/Growth/Scale URLs, product IDs & HMAC secrets active'
+          : 'Incomplete Polar URLs, product IDs, or webhook secrets',
+    },
+    {
+      key: 'resend',
+      label: 'Resend Transactional Email',
+      status: hasResend ? 'ready' : 'optional',
+      detail: hasResend ? 'RESEND_API_KEY configured' : 'Not configured (optional)',
+    },
+    {
+      key: 'canary_webhook',
+      label: 'Canary Failure Alert Webhook',
+      status: hasCanaryHook ? 'ready' : 'optional',
+      detail: hasCanaryHook ? 'HTTPS alert webhook active' : 'Optional — daily cron records in D1',
+    },
+    {
+      key: 'x402',
+      label: 'x402 M2M Attestation Rail',
+      status: x402Enabled ? (hasX402Config ? 'ready' : 'missing') : 'optional',
+      detail: x402Enabled
+        ? hasX402Config
+          ? 'Enabled & wallet/facilitator set'
+          : 'Enabled but missing wallet/facilitator'
+        : 'Standby (ENABLE_X402 = false)',
+    },
+  ];
+}
 
 function getAdminCookieName(request: Request): string {
   return isHttpsRequest(request) ? '__Host-nhi_admin' : 'nhi_admin';
@@ -246,23 +451,60 @@ async function renderDashboard(
   const flashCode = url.searchParams.get('flash') ?? '';
   const flashMessage = ALLOWED_FLASH_MESSAGES[flashCode];
 
-  const [orgSummaries, remediationPrs, subscriptions, recentAudit, canaryRuns] = await Promise.all([
+  const [
+    kpis,
+    orgSummaries,
+    installations,
+    remediationPrs,
+    subscriptions,
+    offboardingEvents,
+    recentAudit,
+    adminAuditLogs,
+    canaryRuns,
+    checklistRows,
+  ] = await Promise.all([
+    getAdminKpiSummary(env.DB),
     listOrgsWithLatestPosture(env.DB, ADMIN_PAGE_SIZE, offset),
+    listGitHubInstallations(env.DB, 30),
     listRemediationPrs(env.DB, 30),
     listSubscriptions(env.DB, 30),
+    listOffboardingEvents(env.DB, 20),
     listRecentAuditLogs(env.DB, 30),
+    listAdminAuditLogs(env.DB, 20),
     listCanaryRuns(env.DB, 10),
+    listAdminChecklist(env.DB),
   ]);
 
+  const savedById = new Map(checklistRows.map((row) => [row.id, row]));
+  const checklist: AdminChecklistItem[] = DEFAULT_ADMIN_CHECKLIST.map((def) => {
+    const saved = savedById.get(def.id);
+    return {
+      ...def,
+      done: saved ? saved.done === 1 : false,
+      note: saved?.note ?? undefined,
+      updatedAt: saved?.updated_at,
+    };
+  });
+
+  const baseUrl = (env.APP_BASE_URL ?? '').trim().replace(/\/+$/, '') || url.origin;
   const html = renderAdminDashboardHtml({
+    generatedAt: new Date().toISOString(),
+    appBaseUrl: baseUrl,
+    x402Enabled: env.ENABLE_X402 === 'true',
     csrfToken,
     flashMessage,
     page,
     hasMoreOrgs: orgSummaries.length === ADMIN_PAGE_SIZE,
+    kpis,
+    checklist,
+    configChecks: buildConfigReadinessChecks(env),
     orgSummaries,
+    installations,
     remediationPrs,
     subscriptions,
+    offboardingEvents,
     recentAudit,
+    adminAuditLogs,
     canaryRuns,
   });
 
@@ -270,6 +512,7 @@ async function renderDashboard(
     status: 200,
     noStore: true,
     setCookies,
+    extraHeaders: { 'X-Robots-Tag': 'noindex, nofollow' },
   });
 }
 
@@ -287,10 +530,15 @@ export async function handleAdminRequest(
     );
   }
 
+  const baseUrl =
+    (env.APP_BASE_URL ?? '').trim().replace(/\/+$/, '') || new URL(request.url).origin;
+
   // POST /admin/login — authenticate via form token (per-IP rate limit only, no global lockout DoS — CR-22)
   if (pathname === '/admin/login') {
     if (request.method !== 'POST') {
-      return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Use POST /admin/login', undefined, { Allow: 'POST' });
+      return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Use POST /admin/login', undefined, {
+        Allow: 'POST',
+      });
     }
     if (!isSameOriginPost(request)) {
       return errorResponse(403, 'ORIGIN_MISMATCH', 'Cross-origin admin login rejected');
@@ -300,7 +548,13 @@ export async function handleAdminRequest(
     const rl = await checkRateLimit(env.DB, rlKey, { limit: 10, windowSeconds: 60 });
     const rlHeaders = buildRateLimitHeaders(rl);
     if (!rl.allowed) {
-      return errorResponse(429, 'RATE_LIMITED', 'Too many admin login attempts', undefined, rlHeaders);
+      return errorResponse(
+        429,
+        'RATE_LIMITED',
+        'Too many admin login attempts',
+        undefined,
+        rlHeaders,
+      );
     }
 
     let form: URLSearchParams;
@@ -318,8 +572,12 @@ export async function handleAdminRequest(
     if (!valid) {
       logAdminLoginFailureTelemetry('form');
       return htmlResponse(
-        renderAdminLoginHtml({ errorMessage: 'Invalid administrator token.' }),
-        { status: 401, noStore: true, extraHeaders: rlHeaders },
+        renderAdminLoginHtml({ baseUrl, errorMessage: 'Invalid administrator token.' }),
+        {
+          status: 401,
+          noStore: true,
+          extraHeaders: { ...rlHeaders, 'X-Robots-Tag': 'noindex, nofollow' },
+        },
       );
     }
 
@@ -339,7 +597,7 @@ export async function handleAdminRequest(
     return applySecurityHeaders(redirectResp, {
       kind: 'html',
       noStore: true,
-      extraHeaders: rlHeaders,
+      extraHeaders: { ...rlHeaders, 'X-Robots-Tag': 'noindex, nofollow' },
     });
   }
 
@@ -382,9 +640,13 @@ export async function handleAdminRequest(
   // Reject HEAD on /admin routes (SEC-14)
   if (request.method === 'HEAD') {
     const allow = pathname === '/admin' || pathname === '/admin/' ? 'GET' : 'POST';
-    return errorResponse(405, 'METHOD_NOT_ALLOWED', `Method HEAD not allowed for ${pathname}`, undefined, {
-      Allow: allow,
-    });
+    return errorResponse(
+      405,
+      'METHOD_NOT_ALLOWED',
+      `Method HEAD not allowed for ${pathname}`,
+      undefined,
+      { Allow: allow },
+    );
   }
 
   const cookies = parseCookies(request.headers.get('cookie'));
@@ -396,9 +658,16 @@ export async function handleAdminRequest(
   if (!session.valid) {
     return htmlResponse(
       renderAdminLoginHtml({
-        errorMessage: sessionCookie ? 'Session expired or invalid. Please sign in again.' : undefined,
+        baseUrl,
+        errorMessage: sessionCookie
+          ? 'Session expired or invalid. Please sign in again.'
+          : undefined,
       }),
-      { status: 401, noStore: true },
+      {
+        status: 401,
+        noStore: true,
+        extraHeaders: { 'X-Robots-Tag': 'noindex, nofollow' },
+      },
     );
   }
 
@@ -454,7 +723,11 @@ export async function handleAdminRequest(
           'Set-Cookie': clearCookie,
         },
       });
-      return applySecurityHeaders(resp, { kind: 'html', noStore: true });
+      return applySecurityHeaders(resp, {
+        kind: 'html',
+        noStore: true,
+        extraHeaders: { 'X-Robots-Tag': 'noindex, nofollow' },
+      });
     }
 
     if (pathname === '/admin/canary') {
@@ -467,7 +740,39 @@ export async function handleAdminRequest(
         status: 303,
         headers: { Location: `/admin?flash=${result.ok ? 'canary_ok' : 'canary_fail'}` },
       });
-      return applySecurityHeaders(resp, { kind: 'html', noStore: true });
+      return applySecurityHeaders(resp, {
+        kind: 'html',
+        noStore: true,
+        extraHeaders: { 'X-Robots-Tag': 'noindex, nofollow' },
+      });
+    }
+
+    if (pathname === '/admin/checklist/toggle') {
+      const itemId = form.get('id')?.trim() ?? '';
+      const doneRaw = form.get('done')?.trim() ?? '';
+      const noteRaw = form.get('note');
+      if (!itemId || !ALLOWED_CHECKLIST_IDS.has(itemId)) {
+        return errorResponse(400, 'INVALID_CHECKLIST_ID', 'Unknown founder checklist item ID');
+      }
+      if (doneRaw !== '0' && doneRaw !== '1') {
+        return errorResponse(400, 'INVALID_DONE_FLAG', 'done must be 0 or 1');
+      }
+      const done = doneRaw === '1';
+      const note = typeof noteRaw === 'string' && noteRaw.trim().length > 0 ? noteRaw.trim().slice(0, 500) : undefined;
+      await setAdminChecklistItem(env.DB, itemId, done, note);
+      await auditAdminEvent(env, `session:${session.sid.slice(0, 8)}`, 'admin.checklist_updated', {
+        itemId,
+        done,
+      });
+      const resp = new Response(null, {
+        status: 303,
+        headers: { Location: '/admin?flash=checklist_updated' },
+      });
+      return applySecurityHeaders(resp, {
+        kind: 'html',
+        noStore: true,
+        extraHeaders: { 'X-Robots-Tag': 'noindex, nofollow' },
+      });
     }
 
     if (pathname === '/admin/orgs/toggle-trust') {
@@ -498,7 +803,11 @@ export async function handleAdminRequest(
         status: 303,
         headers: { Location: '/admin?flash=trust_updated' },
       });
-      return applySecurityHeaders(resp, { kind: 'html', noStore: true });
+      return applySecurityHeaders(resp, {
+        kind: 'html',
+        noStore: true,
+        extraHeaders: { 'X-Robots-Tag': 'noindex, nofollow' },
+      });
     }
   }
 

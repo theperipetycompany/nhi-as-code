@@ -48,6 +48,8 @@ import type {
 } from '../../core/src/types.ts';
 import type {
   AdminAuditLogRow,
+  AdminChecklistRow,
+  AdminKpiSummary,
   AdminSessionRow,
   ApiKeyRow,
   AuditCheckpointRow,
@@ -59,6 +61,7 @@ import type {
   ExecutionContextLike,
   FindingRow,
   GitHubInstallationRow,
+  OffboardingEventRow,
   OrgRow,
   RemediationPrRow,
   SnapshotRow,
@@ -1927,4 +1930,199 @@ export async function recordCanaryRun(
     )
     .run();
   return id;
+}
+
+// ---------------------------------------------------------------------------
+// CEO Command Center (`/admin`) Aggregates, Lists & Persistent Checklist
+// ---------------------------------------------------------------------------
+
+export async function getAdminKpiSummary(db: D1LikeDatabase): Promise<AdminKpiSummary> {
+  const [
+    orgAgg,
+    subAgg,
+    instAgg,
+    snapAgg,
+    latestPostureAgg,
+    findingAgg,
+    prAgg,
+    offboardAgg,
+    auditAgg,
+    ckAgg,
+    webhookAgg,
+  ] = await Promise.all([
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total_orgs,
+           COALESCE(SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END), 0) AS active_orgs,
+           COALESCE(SUM(CASE WHEN trust_badge_public = 1 THEN 1 ELSE 0 END), 0) AS public_trust_orgs,
+           COALESCE(SUM(CASE WHEN plan_tier = 'free' THEN 1 ELSE 0 END), 0) AS free_orgs,
+           COALESCE(SUM(CASE WHEN plan_tier = 'team' THEN 1 ELSE 0 END), 0) AS team_orgs,
+           COALESCE(SUM(CASE WHEN plan_tier = 'growth' THEN 1 ELSE 0 END), 0) AS growth_orgs,
+           COALESCE(SUM(CASE WHEN plan_tier = 'scale' THEN 1 ELSE 0 END), 0) AS scale_orgs
+         FROM orgs`,
+      )
+      .first<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) AS active_subs,
+           COALESCE(SUM(amount_cents), 0) AS mrr_cents
+         FROM subscriptions
+         WHERE status IN ('active', 'trialing')`,
+      )
+      .first<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total_inst,
+           COALESCE(SUM(CASE WHEN active = 1 AND suspended_at IS NULL THEN 1 ELSE 0 END), 0) AS active_inst
+         FROM github_installations`,
+      )
+      .first<Record<string, unknown>>(),
+    db.prepare('SELECT COUNT(*) AS cnt FROM inventory_snapshots').first<{ cnt: number }>(),
+    db
+      .prepare(
+        `SELECT
+           COALESCE(SUM(s.identity_count), 0) AS identities,
+           COALESCE(SUM(s.static_key_count), 0) AS static_keys
+         FROM inventory_snapshots s
+         WHERE s.id = (
+           SELECT s2.id FROM inventory_snapshots s2
+           WHERE s2.org_id = s.org_id
+           ORDER BY s2.created_at DESC, s2.rowid DESC
+           LIMIT 1
+         )`,
+      )
+      .first<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT
+           COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0) AS open_cnt,
+           COALESCE(SUM(CASE WHEN status = 'open' AND severity = 'critical' THEN 1 ELSE 0 END), 0) AS crit_cnt
+         FROM findings`,
+      )
+      .first<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total_prs,
+           COALESCE(SUM(CASE WHEN status = 'opened' THEN 1 ELSE 0 END), 0) AS opened_prs,
+           COALESCE(SUM(CASE WHEN status = 'merged' THEN 1 ELSE 0 END), 0) AS merged_prs
+         FROM remediation_prs`,
+      )
+      .first<Record<string, unknown>>(),
+    db.prepare('SELECT COUNT(*) AS cnt FROM offboarding_events').first<{ cnt: number }>(),
+    db.prepare('SELECT COUNT(*) AS cnt FROM audit_log').first<{ cnt: number }>(),
+    db
+      .prepare(
+        `SELECT
+           COALESCE(SUM(CASE WHEN ok = 1 THEN 1 ELSE 0 END), 0) AS ok_cnt,
+           COALESCE(SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END), 0) AS broken_cnt
+         FROM audit_log_checkpoints`,
+      )
+      .first<Record<string, unknown>>(),
+    db.prepare('SELECT COUNT(*) AS cnt FROM webhook_deliveries').first<{ cnt: number }>(),
+  ]);
+
+  const mrrCents = Number(subAgg?.mrr_cents ?? 0);
+  return {
+    totalOrgs: Number(orgAgg?.total_orgs ?? 0),
+    activeOrgs: Number(orgAgg?.active_orgs ?? 0),
+    publicTrustOrgs: Number(orgAgg?.public_trust_orgs ?? 0),
+    freeOrgs: Number(orgAgg?.free_orgs ?? 0),
+    teamOrgs: Number(orgAgg?.team_orgs ?? 0),
+    growthOrgs: Number(orgAgg?.growth_orgs ?? 0),
+    scaleOrgs: Number(orgAgg?.scale_orgs ?? 0),
+    activeSubscriptions: Number(subAgg?.active_subs ?? 0),
+    mrrCents,
+    arrCents: mrrCents * 12,
+    totalInstallations: Number(instAgg?.total_inst ?? 0),
+    activeInstallations: Number(instAgg?.active_inst ?? 0),
+    totalSnapshots: Number(snapAgg?.cnt ?? 0),
+    totalIdentities: Number(latestPostureAgg?.identities ?? 0),
+    staticKeyCount: Number(latestPostureAgg?.static_keys ?? 0),
+    openFindingsCount: Number(findingAgg?.open_cnt ?? 0),
+    criticalFindingsCount: Number(findingAgg?.crit_cnt ?? 0),
+    remediationPrsTotal: Number(prAgg?.total_prs ?? 0),
+    remediationPrsOpened: Number(prAgg?.opened_prs ?? 0),
+    remediationPrsMerged: Number(prAgg?.merged_prs ?? 0),
+    offboardingEventsCount: Number(offboardAgg?.cnt ?? 0),
+    auditEntriesCount: Number(auditAgg?.cnt ?? 0),
+    verifiedCheckpointsCount: Number(ckAgg?.ok_cnt ?? 0),
+    brokenCheckpointsCount: Number(ckAgg?.broken_cnt ?? 0),
+    webhookDeliveriesCount: Number(webhookAgg?.cnt ?? 0),
+  };
+}
+
+export async function listGitHubInstallations(
+  db: D1LikeDatabase,
+  limit = 30,
+): Promise<GitHubInstallationRow[]> {
+  const res = await db
+    .prepare('SELECT * FROM github_installations ORDER BY updated_at DESC LIMIT ?')
+    .bind(Math.max(1, Math.min(limit, 100)))
+    .all<GitHubInstallationRow>();
+  return res.results;
+}
+
+export async function listOffboardingEvents(
+  db: D1LikeDatabase,
+  limit = 20,
+): Promise<OffboardingEventRow[]> {
+  const res = await db
+    .prepare('SELECT * FROM offboarding_events ORDER BY created_at DESC LIMIT ?')
+    .bind(Math.max(1, Math.min(limit, 100)))
+    .all<OffboardingEventRow>();
+  return res.results;
+}
+
+export async function listAdminAuditLogs(
+  db: D1LikeDatabase,
+  limit = 20,
+): Promise<AdminAuditLogRow[]> {
+  const res = await db
+    .prepare('SELECT * FROM admin_audit_log ORDER BY seq DESC LIMIT ?')
+    .bind(Math.max(1, Math.min(limit, 100)))
+    .all<AdminAuditLogRow>();
+  return res.results;
+}
+
+export async function listAdminChecklist(db: D1LikeDatabase): Promise<AdminChecklistRow[]> {
+  try {
+    const res = await db
+      .prepare('SELECT id, done, note, updated_at FROM admin_checklist ORDER BY id ASC')
+      .all<AdminChecklistRow>();
+    return res.results;
+  } catch {
+    return [];
+  }
+}
+
+export async function setAdminChecklistItem(
+  db: D1LikeDatabase,
+  id: string,
+  done: boolean,
+  note?: string,
+  updatedAt: string = new Date().toISOString(),
+): Promise<AdminChecklistRow> {
+  const doneInt = done ? 1 : 0;
+  const cleanNote = note !== undefined ? note.slice(0, 500) : null;
+  await db
+    .prepare(
+      `INSERT INTO admin_checklist (id, done, note, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         done = excluded.done,
+         note = COALESCE(excluded.note, admin_checklist.note),
+         updated_at = excluded.updated_at`,
+    )
+    .bind(id, doneInt, cleanNote, updatedAt)
+    .run();
+  return {
+    id,
+    done: doneInt,
+    note: cleanNote,
+    updated_at: updatedAt,
+  };
 }
