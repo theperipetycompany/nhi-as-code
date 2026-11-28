@@ -1,5 +1,5 @@
 name: 'NHI-as-Code CI Supply-Chain & Non-Human Identity Auditor'
-description: 'Zero-dependency Node 24 GitHub Action for static-key & CI supply-chain auditing, SARIF 2.1.0 output, and zero-secret metadata digest upload.'
+description: 'Zero-dependency Node 24 Action for CI supply-chain & static-key auditing, SARIF 2.1.0, and metadata-only NHI digests.'
 author: 'The Peripety Company'
 branding:
   icon: 'shield'
