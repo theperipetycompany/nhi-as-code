@@ -48,7 +48,7 @@ ENABLE_X402 = "false"
 RATE_LIMIT_MAX_PER_MIN = "60"
 MAX_PAYLOAD_BYTES = "2097152"
 # Optional: set to a seeded, public_trust_enabled org slug (e.g. your own dogfooded org) to show a live Trust Center link in the nav
-PUBLIC_SHOWCASE_ORG_SLUG = ""
+PUBLIC_SHOWCASE_ORG_SLUG = "theperipetycompany"
 # Replace all placeholder- URLs with live Polar.sh checkout links before production deploy (enforced by scripts/deploy.sh)
 POLAR_TEAM_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_dcBLl1eKrXVZlooLxRiJlB6xilh6podcusQbL1gtdQs"
 POLAR_GROWTH_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_3oALwTrCk6Ln5gCgHWLCrNC0fZYVHbg9MfK2f4P1j3B"

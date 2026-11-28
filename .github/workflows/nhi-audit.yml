@@ -1,0 +1,47 @@
+name: NHI Supply-Chain Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  nhi-audit:
+    name: Audit Non-Human Identities & Workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9b6831 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Run NHI-as-Code Action (Pull Request)
+        if: github.event_name == 'pull_request'
+        uses: theperipetycompany/nhi-as-code-action@b5d3e0554d1f1c8566681a04e4ab6d16b850ed9c # v1.0.1
+        with:
+          fail-on: high
+          sarif-output: nhi-as-code.sarif.json
+
+      - name: Run NHI-as-Code Action & Upload Metadata-Only Digest
+        if: github.event_name != 'pull_request'
+        uses: theperipetycompany/nhi-as-code-action@b5d3e0554d1f1c8566681a04e4ab6d16b850ed9c # v1.0.1
+        with:
+          fail-on: high
+          sarif-output: nhi-as-code.sarif.json
+          upload-digest-url: https://nhiascode.dev/api/v1/ingests/digest
+          org-slug: theperipetycompany
+          api-key: ${{ secrets.NHI_API_KEY }}
+
+      - name: Upload SARIF 2.1.0 to GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        with:
+          sarif_file: nhi-as-code.sarif.json
