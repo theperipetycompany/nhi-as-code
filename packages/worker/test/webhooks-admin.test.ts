@@ -221,6 +221,49 @@ describe('Webhooks (GitHub & Polar), Hardened Admin Console, and Cron', () => {
     );
     assert.equal(badBearer.status, 401);
 
+    // Browser form POST under Referrer-Policy: no-referrer sends `Origin: null` + `Sec-Fetch-Site: same-origin`
+    const nullOriginLogin = await handleRequest(
+      new Request('https://nhiascode.dev/admin/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Origin: 'null',
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: new URLSearchParams({ token: local.env.ADMIN_DASHBOARD_TOKEN! }).toString(),
+      }),
+      local.env,
+    );
+    assert.equal(nullOriginLogin.status, 303);
+
+    // Cross-site `Origin: null` with `Sec-Fetch-Site: cross-site` or missing `Sec-Fetch-Site` MUST still fail closed (403)
+    const crossSiteNullOrigin = await handleRequest(
+      new Request('https://nhiascode.dev/admin/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Origin: 'null',
+          'Sec-Fetch-Site': 'cross-site',
+        },
+        body: new URLSearchParams({ token: local.env.ADMIN_DASHBOARD_TOKEN! }).toString(),
+      }),
+      local.env,
+    );
+    assert.equal(crossSiteNullOrigin.status, 403);
+
+    const bareNullOrigin = await handleRequest(
+      new Request('https://nhiascode.dev/admin/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Origin: 'null',
+        },
+        body: new URLSearchParams({ token: local.env.ADMIN_DASHBOARD_TOKEN! }).toString(),
+      }),
+      local.env,
+    );
+    assert.equal(bareNullOrigin.status, 403);
+
     // Authenticate via POST /admin/login over HTTPS -> sets __Host-nhi_admin Secure HttpOnly SameSite=Strict
     const loginRes = await handleRequest(
       new Request('https://nhiascode.dev/admin/login', {

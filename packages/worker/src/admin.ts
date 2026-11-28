@@ -340,11 +340,6 @@ function buildSessionSetCookieHeader(
 }
 
 function isSameOriginPost(request: Request): boolean {
-  const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
-  if (secFetchSite !== undefined && secFetchSite !== '' && secFetchSite !== 'same-origin') {
-    return false;
-  }
-
   let expectedOrigin: string;
   try {
     expectedOrigin = new URL(request.url).origin;
@@ -352,8 +347,13 @@ function isSameOriginPost(request: Request): boolean {
     return false;
   }
 
+  const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
+  if (secFetchSite !== undefined && secFetchSite !== '' && secFetchSite !== 'same-origin') {
+    return false;
+  }
+
   const origin = request.headers.get('origin')?.trim();
-  if (origin) {
+  if (origin && origin.toLowerCase() !== 'null') {
     try {
       return new URL(origin).origin === expectedOrigin;
     } catch {
@@ -368,6 +368,13 @@ function isSameOriginPost(request: Request): boolean {
     } catch {
       return false;
     }
+  }
+
+  // Under `Referrer-Policy: no-referrer`, browsers strip `Referer` and send `Origin: null`
+  // (or omit `Origin`) on same-origin `<form method="POST">`, while still sending the
+  // browser-enforced Fetch Metadata header `Sec-Fetch-Site: same-origin`.
+  if (secFetchSite === 'same-origin') {
+    return true;
   }
 
   return false;
