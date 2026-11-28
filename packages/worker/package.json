@@ -1,0 +1,12 @@
+{
+  "name": "@nhi-as-code/worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {},
+  "devDependencies": {},
+  "exports": {
+    ".": "./src/index.ts",
+    "./node-sqlite-adapter": "./src/node-sqlite-adapter.ts"
+  }
+}

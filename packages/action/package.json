@@ -1,0 +1,27 @@
+{
+  "name": "@nhiascode/action",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node 24 GitHub Action for Non-Human Identity (NHI) supply-chain blast-radius auditing, SARIF 2.1.0 code scanning output, and zero-secret metadata-only digest upload.",
+  "homepage": "https://nhiascode.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/theperipetycompany/nhi-as-code.git",
+    "directory": "packages/action"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "main": "./dist/index.mjs",
+  "exports": {
+    ".": "./dist/index.mjs"
+  },
+  "files": [
+    "dist",
+    "action.yml"
+  ]
+}

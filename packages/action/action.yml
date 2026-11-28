@@ -1,0 +1,56 @@
+name: 'NHI-as-Code CI Supply-Chain & Non-Human Identity Auditor'
+description: 'Zero-dependency Node 24 GitHub Action for static-key & CI supply-chain auditing, SARIF 2.1.0 output, and zero-secret metadata digest upload.'
+author: 'The Peripety Company'
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  repo-path:
+    description: 'Relative path inside GITHUB_WORKSPACE to scan for GitHub Actions workflows, Terraform IAM/OIDC configs, and Dockerfiles. Path traversal and symlink escapes outside GITHUB_WORKSPACE are strictly rejected.'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Minimum finding severity that fails the workflow run: critical | high | medium | none.'
+    required: false
+    default: 'high'
+  sarif-output:
+    description: 'Relative path inside GITHUB_WORKSPACE where the SARIF 2.1.0 report is written (compatible with github/codeql-action/upload-sarif).'
+    required: false
+    default: 'nhi-as-code.sarif.json'
+  upload-digest-url:
+    description: 'Optional HTTPS endpoint (e.g. https://nhiascode.dev/api/v1/ingests/digest) to upload a strictly metadata-only NHI posture digest. ZERO-SECRET GUARANTEE: raw credentials, tokens, and source files NEVER leave the runner; payloads are verified with assertZeroRawSecrets() before upload and rejected server-side with HTTP 422 if any secret pattern appears.'
+    required: false
+    default: ''
+  org-slug:
+    description: 'Optional NHI-as-Code organization slug for metadata-only digest uploads (defaults to GITHUB_REPOSITORY_OWNER).'
+    required: false
+    default: ''
+  api-key:
+    description: 'Optional NHI-as-Code tenant API key (Bearer token) for authenticated metadata-only digest upload. Never echoed to logs, outputs, or SARIF artifacts.'
+    required: false
+    default: ''
+
+outputs:
+  blast-radius-score:
+    description: 'CI supply-chain blast-radius risk score (0-100; lower is safer).'
+  posture-score:
+    description: 'NHI hygiene posture score (0-100; higher is safer).'
+  grade:
+    description: 'Risk grade: low | medium | high | critical.'
+  finding-count:
+    description: 'Total number of policy and workflow findings detected.'
+  critical-count:
+    description: 'Number of critical-severity findings.'
+  high-count:
+    description: 'Number of high-severity findings.'
+  zero-static-keys:
+    description: 'Whether zero static cloud/PAT credentials were detected with scanned coverage (true | false).'
+  sarif-path:
+    description: 'Workspace-relative path to the generated SARIF 2.1.0 report.'
+  digest-uploaded:
+    description: 'Whether a zero-secret metadata-only digest was uploaded (true | false).'
+
+runs:
+  using: 'node24'
+  main: 'dist/index.mjs'

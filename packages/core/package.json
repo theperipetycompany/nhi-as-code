@@ -1,0 +1,19 @@
+{
+  "name": "@nhi-as-code/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {},
+  "devDependencies": {},
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./crypto": "./src/crypto.ts",
+    "./secret-guard": "./src/secret-guard.ts",
+    "./security-utils": "./src/security-utils.ts",
+    "./workflow-scanner": "./src/workflow-scanner.ts",
+    "./scoring": "./src/scoring.ts",
+    "./remediation": "./src/remediation.ts",
+    "./evidence": "./src/evidence.ts"
+  }
+}

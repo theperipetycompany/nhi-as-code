@@ -1,0 +1,31 @@
+{
+  "name": "@nhiascode/cli",
+  "version": "1.0.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Zero-dependency local-first CLI for Non-Human Identity (NHI) governance, GhostAction blast-radius auditing, OIDC/GitHub App remediation previews, offboarding playbooks, and offline Ed25519 evidence verification.",
+  "homepage": "https://nhiascode.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/theperipetycompany/nhi-as-code.git",
+    "directory": "packages/cli"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "nhi-audit": "./dist/bin.mjs"
+  },
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./cli": "./dist/cli.mjs",
+    "./formatters": "./dist/formatters.mjs",
+    "./digest-uploader": "./dist/digest-uploader.mjs",
+    "./providers": "./dist/providers/index.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

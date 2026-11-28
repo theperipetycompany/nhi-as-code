@@ -1,0 +1,42 @@
+{
+  "name": "@nhiascode/mcp-server",
+  "mcpName": "dev.nhiascode/mcp-server",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Zero-dep NHI governance MCP server: workflow audit, OIDC/App migrations, Ed25519 verify & offboarding.",
+  "homepage": "https://nhiascode.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/theperipetycompany/nhi-as-code.git",
+    "directory": "packages/mcp"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "nhi",
+    "non-human-identity",
+    "github-actions",
+    "oidc",
+    "ghostaction",
+    "soc2",
+    "iso27001",
+    "mcp",
+    "security"
+  ],
+  "dependencies": {},
+  "devDependencies": {},
+  "bin": {
+    "nhiascode-mcp": "./dist/index.mjs",
+    "nhi-as-code-mcp": "./dist/index.mjs"
+  },
+  "exports": {
+    ".": "./dist/server.mjs",
+    "./server": "./dist/server.mjs"
+  },
+  "files": [
+    "dist",
+    "server.json"
+  ]
+}

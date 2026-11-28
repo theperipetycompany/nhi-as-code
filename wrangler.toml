@@ -1,0 +1,76 @@
+# NHI-as-Code — https://nhiascode.dev
+# Zero-dependency Non-Human Identity governance, CI supply-chain blast-radius auditing,
+# auto-OIDC/GitHub App PR remediation, and Ed25519-signed SOC 2 / ISO 27001 evidence.
+
+name = "nhi-as-code"
+main = "packages/worker/src/index.ts"
+compatibility_date = "2026-11-27"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [
+  { pattern = "nhiascode.dev", custom_domain = true },
+  { pattern = "www.nhiascode.dev", custom_domain = true }
+]
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.05
+
+[triggers]
+# Every 6 hours & daily 03:00 UTC: prune expired rate_limits / webhook_deliveries / admin_sessions / >90d canary_runs,
+# verify D1 liveness, Ed25519 signing round-trip, raw-secret 422 firewall, and incremental audit-chain integrity.
+crons = ["0 */6 * * *", "0 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nhi-as-code-db"
+# Replace with real database_id from `wrangler d1 create nhi-as-code-db` before production deploy
+database_id = "4bf26f07-6c3c-4f66-9a47-4b6a6c739898"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "ARTIFACTS"
+bucket_name = "nhi-as-code-artifacts"
+
+[vars]
+APP_BASE_URL = "https://nhiascode.dev"
+GITHUB_APP_INSTALL_URL = "https://github.com/apps/nhi-as-code/installations/new"
+ED25519_KEY_ID = "nhi-as-code-v1"
+SECURITY_TXT_EXPIRES = "2027-11-01T00:00:00Z"
+ENABLE_X402 = "false"
+RATE_LIMIT_MAX_PER_MIN = "60"
+MAX_PAYLOAD_BYTES = "2097152"
+# Optional: set to a seeded, public_trust_enabled org slug (e.g. your own dogfooded org) to show a live Trust Center link in the nav
+PUBLIC_SHOWCASE_ORG_SLUG = ""
+# Replace all placeholder- URLs with live Polar.sh checkout links before production deploy (enforced by scripts/deploy.sh)
+POLAR_TEAM_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_dcBLl1eKrXVZlooLxRiJlB6xilh6podcusQbL1gtdQs"
+POLAR_GROWTH_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_3oALwTrCk6Ln5gCgHWLCrNC0fZYVHbg9MfK2f4P1j3B"
+POLAR_SCALE_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_y8rDRdnpTTHttTvyjt6zmuta7JNhKQTCxFC0w3oH1ni"
+
+# Secrets (NEVER commit real values — set via `scripts/push-secrets.sh` / `wrangler secret put <NAME>`):
+# - GITHUB_APP_ID
+# - GITHUB_PRIVATE_KEY_PEM
+# - GITHUB_WEBHOOK_SECRET
+# - GITHUB_OAUTH_CLIENT_ID (required for GitHub App User-to-Server OAuth installation ownership verification)
+# - GITHUB_OAUTH_CLIENT_SECRET (required for GitHub App User-to-Server OAuth installation ownership verification)
+# - POLAR_WEBHOOK_SECRET
+# - POLAR_CHECKOUT_SIGNING_SECRET (required for HMAC-signed tenant binding on Polar checkout sessions)
+# - POLAR_TEAM_PRODUCT_ID (required for Polar billing: exact Polar product ID mapping for Team plans)
+# - POLAR_GROWTH_PRODUCT_ID (required for Polar billing: exact Polar product ID mapping for Growth plans)
+# - POLAR_SCALE_PRODUCT_ID (required for Polar billing: exact Polar product ID mapping for Scale plans)
+# - ED25519_PRIVATE_KEY_JWK
+# - ED25519_PUBLIC_KEY_JWK
+# - FINGERPRINT_HMAC_SALT
+# - API_KEY_PEPPER
+# - ADMIN_DASHBOARD_TOKEN
+# - CANARY_WEBHOOK_URL (optional: HTTPS alert webhook fired on canary failures)
+# - X402_PAY_TO_ADDRESS (optional: required only if ENABLE_X402 = "true")
+# - X402_FACILITATOR_URL (optional: required only if ENABLE_X402 = "true")
+# - RESEND_API_KEY (optional: reserved for transactional alert delivery)

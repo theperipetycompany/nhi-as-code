@@ -1,0 +1,29 @@
+{
+  "name": "nhi-as-code",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Non-Human Identity (NHI) governance, CI supply-chain blast-radius auditing, auto-OIDC/GitHub App PR remediation, and Ed25519-signed SOC 2 / ISO 27001 evidence.",
+  "homepage": "https://nhiascode.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/theperipetycompany/nhi-as-code.git"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "dependencies": {},
+  "devDependencies": {},
+  "scripts": {
+    "test": "node --experimental-strip-types --test 'packages/*/test/**/*.test.ts'",
+    "typecheck": "tsc --noEmit -p tsconfig.base.json",
+    "dev": "node --experimental-strip-types scripts/local-server.mjs",
+    "canary": "node --experimental-strip-types scripts/canary.mjs",
+    "build:dist": "node scripts/build-dist.mjs",
+    "build": "node scripts/build-dist.mjs && node --experimental-strip-types scripts/build-worker.mjs",
+    "deploy": "./scripts/deploy.sh"
+  }
+}

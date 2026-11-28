@@ -1,0 +1,36 @@
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+.env.local
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jwk
+*.jwk.json
+
+# Generated scan & pack artifacts
+*.sarif.json
+*.tgz
+
+# Cloudflare Wrangler & build outputs
+.wrangler/
+dist/
+build/
+coverage/
+
+# Node & local databases
+node_modules/
+*.sqlite
+*.sqlite*
+*.db
+*.db-*
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
