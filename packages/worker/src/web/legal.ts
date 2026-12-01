@@ -40,7 +40,7 @@ export function renderLegalPageHtml(
   <p class="muted">Customers agree never to transmit raw credentials, private keys, or live secrets to the NHI-as-Code control plane. Our Raw-Secret Rejection Firewall automatically refuses detected raw secret payloads with HTTP 422. You may not attempt unauthorized cross-tenant access, abuse rate limits, scan systems you do not own or have authorization to assess, or interfere with service availability.</p>
 
   <h2>3. Billing, Plans &amp; Subscriptions</h2>
-  <p class="muted">Paid Team ($249/mo), Growth ($599/mo), and Scale ($1,299/mo) subscriptions are processed by Polar as Merchant of Record, who handles invoicing, tax collection, and payment disputes. Subscriptions renew automatically unless cancelled prior to the renewal date, with paid plan access continuing through the end of the active billing period.</p>
+  <p class="muted">Paid Starter ($49/mo), Team ($249/mo), Growth ($599/mo), and Scale ($1,299/mo) subscriptions are processed by Polar as Merchant of Record, who handles invoicing, tax collection, and payment disputes. Subscriptions renew automatically unless cancelled prior to the renewal date, with paid plan access continuing through the end of the active billing period.</p>
 
   <h2>4. Suspension &amp; Termination</h2>
   <p class="muted">Either party may terminate access at any time. Upon cancellation or termination, customers may export their signed evidence bundles prior to account closure. We may suspend accounts that violate acceptable use or pose an active security risk.</p>

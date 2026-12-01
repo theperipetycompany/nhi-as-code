@@ -346,13 +346,13 @@ test('SEC-28: nhi-audit verify, file-write confirmations, and CLI stderr strip A
     assert.equal(parsedOut.valid, false);
     assert.equal(parsedOut.bundleId.includes('\x1b'), false);
 
-    // Unknown command & error messages on stderr must strip ANSI/OSC escapes
+    // Unknown command & error messages on stderr must strip ANSI/OSC escapes (AX exit 2 = usage error)
     const badCmd = createBufferIo({ cwd: dir });
-    assert.equal(await runCli(['bad\x1b[31mcmd\x1b]0;pwn\x07'], badCmd.io), 1);
+    assert.equal(await runCli(['bad\x1b[31mcmd\x1b]0;pwn\x07'], badCmd.io), 2);
     assert.equal(/[\x1b\x07\x9b\x9d]/.test(badCmd.getStderr()), false);
 
     const badFlag = createBufferIo({ cwd: dir });
-    assert.equal(await runCli(['demo', '--format', 'invalid\x1b[2Jfmt\x07'], badFlag.io), 1);
+    assert.equal(await runCli(['demo', '--format', 'invalid\x1b[2Jfmt\x07'], badFlag.io), 2);
     assert.equal(/[\x1b\x07\x9b\x9d]/.test(badFlag.getStderr()), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

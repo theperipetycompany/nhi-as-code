@@ -1027,7 +1027,7 @@ export async function handleOrgEvidence(
     return errorResponse(
       403,
       'PLAN_LIMIT_EXCEEDED',
-      `Ed25519-signed SOC 2 / ISO 27001 evidence bundles require the Team plan or higher (current: ${org.plan_tier}).`,
+      `Ed25519-signed SOC 2 / ISO 27001 evidence bundles require the Starter plan or higher (current: ${org.plan_tier}).`,
       { planTier: org.plan_tier, feature: 'signedEvidenceBundles' },
       rlHeaders,
     );
@@ -1133,7 +1133,7 @@ export async function handleOrgRemediate(
     return errorResponse(
       403,
       'PLAN_LIMIT_EXCEEDED',
-      `Automated remediation Pull Requests require the Team plan or higher (current: ${org.plan_tier}).`,
+      `Automated remediation Pull Requests require the Starter plan or higher (current: ${org.plan_tier}).`,
       { planTier: org.plan_tier, maxRemediationPrsPerMonth: 0 },
       rlHeaders,
     );
@@ -1583,7 +1583,7 @@ export async function handleCreateGitHubSetupState(
     return errorResponse(
       403,
       'PLAN_LIMIT_EXCEEDED',
-      `GitHub App installation binding requires the Team plan or higher (current: ${org.plan_tier}).`,
+      `GitHub App installation binding requires the Starter plan or higher (current: ${org.plan_tier}).`,
       { planTier: org.plan_tier, feature: 'githubAppRemediation' },
       rlHeaders,
     );
@@ -1890,11 +1890,21 @@ export async function handleCreateBillingCheckout(
   }
 
   const planTier = typeof body.planTier === 'string' ? body.planTier.trim().toLowerCase() : '';
-  if (planTier !== 'team' && planTier !== 'growth' && planTier !== 'scale') {
+  if (planTier !== 'starter' && planTier !== 'team' && planTier !== 'growth' && planTier !== 'scale') {
     return errorResponse(
       400,
       'INVALID_PLAN_TIER',
-      'planTier must be one of: team, growth, scale',
+      'planTier must be one of: starter, team, growth, scale',
+      undefined,
+      rlHeaders,
+    );
+  }
+
+  if (planTier === 'starter' && (!env.POLAR_STARTER_PRODUCT_ID || env.POLAR_STARTER_PRODUCT_ID.trim().length < 2)) {
+    return errorResponse(
+      503,
+      'POLAR_PRODUCTS_UNCONFIGURED',
+      'POLAR_STARTER_PRODUCT_ID must be configured before initiating Starter billing checkout',
       undefined,
       rlHeaders,
     );
@@ -1910,7 +1920,9 @@ export async function handleCreateBillingCheckout(
       ? env.POLAR_SCALE_PRODUCT_ID!.trim()
       : planTier === 'growth'
         ? env.POLAR_GROWTH_PRODUCT_ID!.trim()
-        : env.POLAR_TEAM_PRODUCT_ID!.trim();
+        : planTier === 'team'
+          ? env.POLAR_TEAM_PRODUCT_ID!.trim()
+          : env.POLAR_STARTER_PRODUCT_ID!.trim();
 
   const { token: orgBindingToken, expiresAt } = await createPolarOrgBindingToken(env, org.id, 3600);
   let checkoutUrl: string | null = null;
@@ -1957,7 +1969,9 @@ export async function handleCreateBillingCheckout(
         ? env.POLAR_SCALE_CHECKOUT_URL
         : planTier === 'growth'
           ? env.POLAR_GROWTH_CHECKOUT_URL
-          : env.POLAR_TEAM_CHECKOUT_URL;
+          : planTier === 'team'
+            ? env.POLAR_TEAM_CHECKOUT_URL
+            : env.POLAR_STARTER_CHECKOUT_URL;
     if (rawStaticUrl && !rawStaticUrl.toLowerCase().includes('placeholder-')) {
       const cleanBase = safeUrl(rawStaticUrl, '');
       if (cleanBase) {

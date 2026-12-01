@@ -13,6 +13,7 @@ export * from './cli.ts';
 export * from './formatters.ts';
 export * from './digest-uploader.ts';
 export * from './demo-data.ts';
+export * from './detonation-runner.ts';
 export * from './providers/index.ts';
 
 function isDirectEntrypoint(): boolean {

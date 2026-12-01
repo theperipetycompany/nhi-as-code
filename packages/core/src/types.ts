@@ -16,6 +16,7 @@ export const SCHEMA_VERSIONS = {
   drataEvidence: 'nhi.drata-evidence.v1',
   policyConfig: 'nhi.policy.v1',
   auditEntry: 'nhi.audit.v1',
+  agenticCiAttestation: 'nhi.agentic-ci-attestation.v1',
 } as const;
 
 export type SchemaVersionKey = keyof typeof SCHEMA_VERSIONS;
@@ -100,14 +101,16 @@ export type FindingCategory =
   | 'unused_credential'
   | 'workflow_supply_chain'
   | 'oidc_misconfiguration'
-  | 'ghostaction_chain';
+  | 'ghostaction_chain'
+  | 'agentic_ci_detonation';
 
 export type RemediationType =
   | 'aws_oidc'
   | 'github_app_token'
   | 'action_pinning'
   | 'offboarding_playbook'
-  | 'manual_rotation';
+  | 'manual_rotation'
+  | 'agentic_ci_hardening';
 
 /**
  * Strictly metadata-only Non-Human Identity record.
@@ -266,6 +269,19 @@ export interface ComplianceControlAssessment {
   readonly relatedFindingIds: readonly string[];
 }
 
+export interface AgenticCiAttestation {
+  readonly schemaVersion: typeof SCHEMA_VERSIONS.agenticCiAttestation;
+  readonly runId: string;
+  readonly evaluatedAt: string;
+  readonly probesTotal: number;
+  readonly probesPassed: number;
+  readonly probesFailed: number;
+  readonly oraclesEvaluated: readonly ('canary-leak' | 'taint-on-read' | 'persistence-write')[];
+  readonly preflightZeroSecretsVerified: boolean;
+  readonly aiActionsDetected: number;
+  readonly failedRuleIds: readonly string[];
+}
+
 export interface EvidencePayload {
   readonly schemaVersion: typeof SCHEMA_VERSIONS.evidenceBundle;
   readonly bundleId: string;
@@ -279,6 +295,7 @@ export interface EvidencePayload {
   readonly snapshotDigestSha256?: string;
   readonly report: BlastRadiusReport;
   readonly controls: readonly ComplianceControlAssessment[];
+  readonly agenticCiAttestation?: AgenticCiAttestation;
   readonly zeroSecretAttestation: {
     readonly rawSecretsStored: false;
     readonly firewallVerified: true;
@@ -348,7 +365,7 @@ export interface DrataCustomEvidencePayload {
   readonly findings: readonly PolicyFinding[];
 }
 
-export type PlanTier = 'free' | 'team' | 'growth' | 'scale';
+export type PlanTier = 'free' | 'starter' | 'team' | 'growth' | 'scale';
 
 export interface PlanLimit {
   readonly tier: PlanTier;
@@ -379,6 +396,21 @@ export const PLAN_LIMITS: Readonly<Record<PlanTier, PlanLimit>> = {
     retentionDays: 30,
     maxRemediationPrsPerMonth: 0,
     signedEvidenceBundles: false,
+    vantaDrataExport: false,
+    offboardingPlaybooks: false,
+    customPolicies: false,
+    publicTrustBadge: true,
+  },
+  starter: {
+    tier: 'starter',
+    displayName: 'Starter',
+    priceMonthlyUsd: 49,
+    maxRepositories: 5,
+    maxIdentities: 75,
+    maxProviders: 4,
+    retentionDays: 60,
+    maxRemediationPrsPerMonth: 10,
+    signedEvidenceBundles: true,
     vantaDrataExport: false,
     offboardingPlaybooks: false,
     customPolicies: false,

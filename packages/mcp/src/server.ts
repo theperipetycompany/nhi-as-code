@@ -50,7 +50,7 @@ export const SUPPORTED_PROTOCOL_VERSIONS = [
 ] as const;
 export const MCP_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[SUPPORTED_PROTOCOL_VERSIONS.length - 1]!;
 export const MCP_SERVER_NAME = 'nhi-as-code-mcp';
-export const MCP_SERVER_VERSION = '1.0.0';
+export const MCP_SERVER_VERSION = '1.1.0';
 export const MAX_RPC_MESSAGE_BYTES = 524_288; // 512 KiB per JSON-RPC frame
 const MAX_IDENTITIES_PER_CALL = 5_000;
 const MAX_OBJECT_DEPTH = 32;

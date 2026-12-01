@@ -1,9 +1,9 @@
 {
   "name": "@nhiascode/mcp-server",
   "mcpName": "dev.nhiascode/mcp-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Zero-dep NHI governance MCP server: workflow audit, OIDC/App migrations, Ed25519 verify & offboarding.",
+  "description": "Thin zero-dep NHI governance MCP server: AWS OIDC StringEquals Terraform, GitHub App migrations, Ed25519 evidence verify & offboarding (use npx @nhiascode/cli for zero-auth local scanning & Agentic CI detonation).",
   "homepage": "https://nhiascode.dev",
   "license": "MIT",
   "repository": {

@@ -1,5 +1,5 @@
 name: 'NHI-as-Code CI Supply-Chain & Non-Human Identity Auditor'
-description: 'Zero-dependency Node 24 Action for CI supply-chain & static-key auditing, SARIF 2.1.0, and metadata-only NHI digests.'
+description: 'Zero-dep Node 24 Action: OIDC/GhostAction audit, Agentic CI canary detonation, SARIF 2.1.0 & metadata-only digests.'
 author: 'The Peripety Company'
 branding:
   icon: 'shield'
@@ -30,6 +30,10 @@ inputs:
     description: 'Optional NHI-as-Code tenant API key (Bearer token) for authenticated metadata-only digest upload. Never echoed to logs, outputs, or SARIF artifacts.'
     required: false
     default: ''
+  detonate:
+    description: 'Enable Agentic CI Supply-Chain Runtime Detonation (3 canary/taint/egress oracles + 10 CVE/injection probes across AI actions, CLAUDE.md, AGENTS.md, .claude/settings*.json, .git/config, and .mcp.json).'
+    required: false
+    default: 'false'
 
 outputs:
   blast-radius-score:
@@ -50,6 +54,10 @@ outputs:
     description: 'Workspace-relative path to the generated SARIF 2.1.0 report.'
   digest-uploaded:
     description: 'Whether a zero-secret metadata-only digest was uploaded (true | false).'
+  detonation-failed-probes:
+    description: 'Number of Agentic CI runtime detonation probes that triggered oracle violations (when detonate=true).'
+  detonation-oracles-triggered:
+    description: 'Comma-separated list of orthogonal detonation oracles triggered (canary-leak, taint-on-read, persistence-write).'
 
 runs:
   using: 'node24'

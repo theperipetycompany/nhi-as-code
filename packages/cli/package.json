@@ -1,9 +1,9 @@
 {
   "name": "@nhiascode/cli",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "Zero-dependency local-first CLI for Non-Human Identity (NHI) governance, GhostAction blast-radius auditing, OIDC/GitHub App remediation previews, offboarding playbooks, and offline Ed25519 evidence verification.",
+  "description": "Zero-dependency local-first CLI for Non-Human Identity (NHI) governance, GhostAction blast-radius auditing, Agentic CI runtime canary/taint/egress detonation, AWS OIDC/GitHub App remediation previews, offboarding playbooks, and offline Ed25519 evidence verification.",
   "homepage": "https://nhiascode.dev",
   "repository": {
     "type": "git",
@@ -22,6 +22,7 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./cli": "./dist/cli.mjs",
+    "./detonation-runner": "./dist/detonation-runner.mjs",
     "./formatters": "./dist/formatters.mjs",
     "./digest-uploader": "./dist/digest-uploader.mjs",
     "./providers": "./dist/providers/index.mjs"

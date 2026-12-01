@@ -597,6 +597,7 @@ function resolvePolarPlanTier(env: WorkerEnv, productId: string): PlanTier | nul
   if (env.POLAR_SCALE_PRODUCT_ID && productId === env.POLAR_SCALE_PRODUCT_ID.trim()) return 'scale';
   if (env.POLAR_GROWTH_PRODUCT_ID && productId === env.POLAR_GROWTH_PRODUCT_ID.trim()) return 'growth';
   if (env.POLAR_TEAM_PRODUCT_ID && productId === env.POLAR_TEAM_PRODUCT_ID.trim()) return 'team';
+  if (env.POLAR_STARTER_PRODUCT_ID && productId === env.POLAR_STARTER_PRODUCT_ID.trim()) return 'starter';
   return null;
 }
 
@@ -988,19 +989,42 @@ export async function handlePolarWebhook(request: Request, env: WorkerEnv): Prom
       ),
       env.DB.prepare(
         `UPDATE orgs
-         SET plan_tier = COALESCE(
+         SET billing_plan_tier = COALESCE(
            (
              SELECT CASE MAX(
                CASE plan_tier
-                 WHEN 'scale' THEN 3
-                 WHEN 'growth' THEN 2
-                 WHEN 'team' THEN 1
+                 WHEN 'scale' THEN 4
+                 WHEN 'growth' THEN 3
+                 WHEN 'team' THEN 2
+                 WHEN 'starter' THEN 1
                  ELSE 0
                END
              )
-               WHEN 3 THEN 'scale'
-               WHEN 2 THEN 'growth'
-               WHEN 1 THEN 'team'
+               WHEN 4 THEN 'scale'
+               WHEN 3 THEN 'growth'
+               WHEN 2 THEN 'team'
+               WHEN 1 THEN 'starter'
+               ELSE 'free'
+             END
+             FROM subscriptions
+             WHERE org_id = ? AND status IN ('active', 'trialing')
+           ),
+           'free'
+         ),
+         plan_tier = COALESCE(
+           (
+             SELECT CASE MAX(
+               CASE plan_tier
+                 WHEN 'scale' THEN 4
+                 WHEN 'growth' THEN 3
+                 WHEN 'team' THEN 2
+                 WHEN 'starter' THEN 1
+                 ELSE 0
+               END
+             )
+               WHEN 4 THEN 'scale'
+               WHEN 3 THEN 'growth'
+               WHEN 2 THEN 'team'
                ELSE 'free'
              END
              FROM subscriptions
@@ -1010,8 +1034,8 @@ export async function handlePolarWebhook(request: Request, env: WorkerEnv): Prom
          ),
          updated_at = ?
          WHERE id = ?`,
-      ).bind(org.id, nowIso, org.id),
-      env.DB.prepare('SELECT plan_tier FROM orgs WHERE id = ? LIMIT 1').bind(org.id),
+      ).bind(org.id, org.id, nowIso, org.id),
+      env.DB.prepare('SELECT COALESCE(billing_plan_tier, plan_tier) AS plan_tier FROM orgs WHERE id = ? LIMIT 1').bind(org.id),
     ]);
   } catch (err) {
     if (isUniqueConstraintError(err)) {

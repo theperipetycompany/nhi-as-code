@@ -201,6 +201,7 @@ export function renderLayout(options: LayoutOptions): string {
     '    <div><strong>NHI-as-Code</strong> · Zero-Secret Non-Human Identity Governance · Zero External Dependencies</div>',
     '    <div style="display:flex;gap:14px;flex-wrap:wrap;">',
     '      <a href="/security">Zero-Secret Architecture</a>',
+    '      <a href="/llms.txt">llms.txt</a>',
     '      <a href="/.well-known/nhi-jwks.json">Ed25519 JWKS</a>',
     '      <a href="/legal/terms">Terms</a>',
     '      <a href="/legal/privacy">Privacy</a>',

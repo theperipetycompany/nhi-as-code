@@ -11,3 +11,4 @@ export * from './workflow-scanner.ts';
 export * from './scoring.ts';
 export * from './remediation.ts';
 export * from './evidence.ts';
+export * from './detonation.ts';

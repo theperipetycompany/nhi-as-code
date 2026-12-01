@@ -94,26 +94,28 @@ export function renderLandingHtml(env: WorkerEnv, nonce: string): string {
   const bodyHtml = `
 <section class="card" style="padding:32px;background:linear-gradient(135deg,#0f172a 0%,#0b1325 100%);">
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-    <span class="badge badge-emerald">Zero-Secret Control Plane</span>
-    <span class="badge">Zero npm Dependencies</span>
-    <span class="badge">Ed25519 Signed SOC 2 / ISO 27001</span>
+    <span class="badge badge-emerald">Zero-Secret 422 Control Plane</span>
+    <span class="badge">AWS OIDC StringEquals · Zero Wildcards</span>
+    <span class="badge">Agentic CI Runtime Detonation</span>
+    <span class="badge">Ed25519 Vanta / Drata Evidence</span>
   </div>
-  <h1>Eliminate Static CI Keys &amp; GhostAction Blast Radius Before Auditors Find Them.</h1>
-  <p class="muted" style="max-width:740px;font-size:1.05rem;">
-    NHI-as-Code discovers static AWS keys, offboarded GitHub PATs, and unpinned GitHub Actions locally inside your trust boundary—then opens deterministic, 40-char SHA-pinned OIDC Terraform PRs and signs verifiable compliance evidence with Ed25519.
+  <h1>Deterministic OIDC Remediation, Agentic CI Runtime Detonation &amp; Signed SOC 2 Evidence.</h1>
+  <p class="muted" style="max-width:780px;font-size:1.03rem;">
+    Beyond static linters (<code>zizmor</code>, <code>snyk/agent-scan</code>, <code>ecc-agentshield</code>): NHI-as-Code generates confused-deputy-proof <code>StringEquals</code> AWS OIDC Terraform &amp; <code>create-github-app-token</code> PRs, detonates AI CI workflows (<code>claude-code-action</code>, <code>codex-action</code>, <code>run-gemini-cli</code>) against 3 orthogonal canary/taint/egress oracles, and signs verifiable Ed25519 Vanta/Drata evidence.
   </p>
   <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px;">
-    <a class="btn btn-primary" href="#scanner">Try Live Workflow Scanner</a>
+    <a class="btn btn-primary" href="#scanner">Try Live OIDC &amp; GhostAction Scanner</a>
     <a class="btn" href="/docs#github-app">Connect GitHub App</a>
+    <a class="btn" href="/llms.txt">llms.txt</a>
     ${
       showcaseSlug
         ? `<a class="btn" href="/trust/${escapeHtml(showcaseSlug)}">Verify Live Trust Portal</a>`
         : ''
     }
   </div>
-  <pre style="margin-top:20px;"><code># Run 100% locally — zero secrets ever leave your machine
-npx @nhiascode/cli demo
-npx @nhiascode/cli scan . --format sarif</code></pre>
+  <pre style="margin-top:20px;"><code># Zero-auth local call #1 (auto-JSON when piped / non-TTY)
+npx -y @nhiascode/cli fix-preview --json --org acme --repo-name api --branch main --aws-account 123456789012 --repo .
+npx -y @nhiascode/cli detonate . --json   # 3 canary/taint/egress oracles + 10 Agentic CI CVE probes</code></pre>
 </section>
 
 <section id="scanner" class="card">
@@ -149,36 +151,42 @@ npx @nhiascode/cli scan . --format sarif</code></pre>
 
 <section class="grid grid-3">
   <div class="card">
-    <span class="badge badge-emerald">INV-2</span>
-    <h3 style="margin-top:10px;">Raw-Secret Rejection Firewall</h3>
-    <p class="muted">Every ingestion and scan endpoint recursively inspects payloads in linear time and hard-rejects raw AWS, GitHub, Stripe, OpenAI, Anthropic, Cloudflare, or PEM credentials with <code>HTTP 422</code> before any write or log.</p>
+    <span class="badge badge-emerald">OIDC &amp; GhostAction</span>
+    <h3 style="margin-top:10px;">Zero-Wildcard OIDC &amp; App Token PRs</h3>
+    <p class="muted">Replaces static AWS keys and <code>GH_PAT</code> with exact <code>StringEquals</code> Terraform trust policies (<code>aud</code> + repo/branch <code>sub</code>, never <code>StringLike</code> wildcards), <code>actions/create-github-app-token</code>, and 40-char SHA-pinned actions.</p>
   </div>
   <div class="card">
-    <span class="badge badge-emerald">INV-4 &amp; INV-5</span>
-    <h3 style="margin-top:10px;">Confused-Deputy-Proof OIDC PRs</h3>
-    <p class="muted">Generated AWS IAM trust policies enforce exact <code>StringEquals</code> on both <code>aud</code> and repo+branch/environment <code>sub</code> claims—never wildcards—and pin every GitHub Action to a 40-char commit SHA.</p>
+    <span class="badge badge-emerald">Runtime Detonation</span>
+    <h3 style="margin-top:10px;">Agentic CI Canary / Taint / Egress Oracles</h3>
+    <p class="muted">Goes beyond static config lint: runs a hard-abort zero-secret preflight + loopback proxy + 10 CVE/injection probes (<code>Clinejection</code>, <code>CVE-2026-54316</code>, <code>CVE-2026-25725</code>, <code>GitSpawn</code>, <code>GhostCommit</code>, <code>PromptPwnd</code>, <code>.mcp.json</code>) with 1-turn JSON patches.</p>
   </div>
   <div class="card">
-    <span class="badge badge-emerald">INV-3</span>
-    <h3 style="margin-top:10px;">Ed25519 Offline Verification</h3>
-    <p class="muted">Every inventory snapshot and SOC 2 CC6.1–CC6.3 / ISO 27001 A.5.15–A.5.18 evidence bundle is RFC-8785 canonicalized and Ed25519-signed against our published JWKS.</p>
+    <span class="badge badge-emerald">INV-2 &amp; INV-3</span>
+    <h3 style="margin-top:10px;">HTTP 422 Firewall &amp; Ed25519 Evidence</h3>
+    <p class="muted">Hard-rejects raw credentials with <code>HTTP 422</code> before any write, and signs RFC-8785 SOC 2 CC6.1–CC6.3 / ISO 27001 / Vanta / Drata + Agentic CI Security Attestation bundles against our published JWKS.</p>
   </div>
 </section>
 
 <section id="pricing" style="margin-top:28px;">
   <h2>Transparent Pricing (Polar Merchant of Record)</h2>
-  <p class="muted">Start free with the zero-dependency CLI &amp; GitHub Action. Upgrade when your security team needs continuous control-plane monitoring, auto-OIDC PRs, and signed compliance bundles.</p>
-  <div class="grid grid-4">
+  <p class="muted">Start free with the zero-dependency CLI (<code>scan</code>, <code>fix-preview</code>, <code>detonate</code>) &amp; GitHub Action. Upgrade to Starter at $49/mo for automated OIDC PRs &amp; Ed25519 SOC 2 + Agentic-CI attestation.</p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
     <div class="card">
       <div class="badge">Free OSS</div>
       <div class="metric" style="margin:10px 0;">$0<span class="muted" style="font-size:0.9rem;">/mo</span></div>
-      <p class="muted">1 repo · 25 NHIs · 2 providers · Local CLI &amp; GitHub Action SARIF, public trust badge.</p>
+      <p class="muted">1 repo · 25 NHIs · 2 providers · Unlimited local CLI (<code>scan</code>, <code>fix-preview</code>, <code>detonate</code>), Action SARIF, public trust badge.</p>
       <a class="btn" style="width:100%;" href="/docs">Run CLI Free</a>
+    </div>
+    <div class="card" style="border-color:#10b981;">
+      <div class="badge badge-emerald">Starter · Self-Serve</div>
+      <div class="metric" style="margin:10px 0;">$49<span class="muted" style="font-size:0.9rem;">/mo</span></div>
+      <p class="muted">5 repos · 75 NHIs · 4 providers · 10 auto-OIDC/App/SHA-pin PRs/mo · Ed25519 SOC 2 &amp; Agentic-CI attestation bundles.</p>
+      <a class="btn btn-primary" style="width:100%;" href="/docs#billing">Start Starter Plan</a>
     </div>
     <div class="card">
       <div class="badge badge-emerald">Team</div>
       <div class="metric" style="margin:10px 0;">$249<span class="muted" style="font-size:0.9rem;">/mo</span></div>
-      <p class="muted">15 repos · 250 NHIs · 6 providers · 25 auto-OIDC PRs/mo · Ed25519 signed SOC 2 &amp; ISO 27001 bundles, offboarding playbooks.</p>
+      <p class="muted">15 repos · 250 NHIs · 6 providers · 25 auto-OIDC PRs/mo · Ed25519 SOC 2 &amp; ISO 27001 bundles, offboarding playbooks.</p>
       <a class="btn btn-primary" style="width:100%;" href="/docs#billing">Start Team Plan</a>
     </div>
     <div class="card" style="border-color:#38bdf8;">
@@ -190,7 +198,7 @@ npx @nhiascode/cli scan . --format sarif</code></pre>
     <div class="card">
       <div class="badge">Scale</div>
       <div class="metric" style="margin:10px 0;">$1,299<span class="muted" style="font-size:0.9rem;">/mo</span></div>
-      <p class="muted">Unlimited repos · 10,000 NHIs · 8 providers · Unlimited auto-OIDC PRs · Ed25519 bundles, Vanta &amp; Drata export, hash-chained audit logs.</p>
+      <p class="muted">Unlimited repos · 10,000 NHIs · 8 providers · Unlimited auto-OIDC PRs · Vanta &amp; Drata export, hash-chained audit logs.</p>
       <a class="btn" style="width:100%;" href="/docs#billing">Start Scale Plan</a>
     </div>
   </div>

@@ -24,13 +24,13 @@ validate_wrangler_toml() {
   fi
 
   # Reject placeholder-* AND replace-with-* Polar checkout URLs (and enforce https:// on active URLs)
-  if printf '%s\n' "$active_toml" | grep -Eq '^[[:space:]]*POLAR_(TEAM|GROWTH|SCALE)_CHECKOUT_URL[[:space:]]*=[[:space:]]*"[^"]*(placeholder-|replace-with-)'; then
+  if printf '%s\n' "$active_toml" | grep -Eq '^[[:space:]]*POLAR_(STARTER|TEAM|GROWTH|SCALE)_CHECKOUT_URL[[:space:]]*=[[:space:]]*"[^"]*(placeholder-|replace-with-)'; then
     echo "ERROR: Replace placeholder/replace-with Polar checkout URLs in $toml_file before production deploy."
     exit 1
   fi
 
   local polar_key polar_url
-  for polar_key in POLAR_TEAM_CHECKOUT_URL POLAR_GROWTH_CHECKOUT_URL POLAR_SCALE_CHECKOUT_URL; do
+  for polar_key in POLAR_STARTER_CHECKOUT_URL POLAR_TEAM_CHECKOUT_URL POLAR_GROWTH_CHECKOUT_URL POLAR_SCALE_CHECKOUT_URL; do
     polar_url="$(printf '%s\n' "$active_toml" | sed -nE "s/^[[:space:]]*${polar_key}[[:space:]]*=[[:space:]]*\"([^\"]*)\"([[:space:]]*(#.*)?)?\$/\\1/p" | head -n 1)"
     if [[ -n "$polar_url" ]] && ! [[ "$polar_url" =~ ^https://[^[:space:]]+ ]]; then
       echo "ERROR: ${polar_key} in $toml_file must be a valid https:// URL."

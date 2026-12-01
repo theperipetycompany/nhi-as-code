@@ -18,7 +18,13 @@ import {
   hmacSha256Hex,
   randomHex,
 } from '../../core/src/crypto.ts';
-import { BODY_LIMITS, PayloadTooLargeError, readBoundedForm } from './body.ts';
+import {
+  BODY_LIMITS,
+  InvalidBodyError,
+  PayloadTooLargeError,
+  readBoundedForm,
+  readBoundedJsonObject,
+} from './body.ts';
 import { runScheduled } from './cron.ts';
 import {
   buildClientRateLimitKey,
@@ -30,6 +36,7 @@ import {
   errorResponse,
   htmlResponse,
   isHttpsRequest,
+  jsonResponse,
 } from './security.ts';
 import {
   appendAdminAuditLog,
@@ -130,7 +137,7 @@ export const DEFAULT_ADMIN_CHECKLIST: ReadonlyArray<
     title: 'Close first paying Polar.sh org & verify webhook tier upgrade',
     category: 'billing',
     description:
-      'Verify end-to-end Polar checkout (Team $249 / Growth $599 / Scale $1,299), HMAC tenant binding, and automatic org tier upgrade in D1.',
+      'Verify end-to-end Polar checkout (Starter $49 / Team $249 / Growth $599 / Scale $1,299), HMAC tenant binding, and automatic org tier upgrade in D1.',
     actionUrl: 'https://polar.sh/dashboard/the-peripety-company-llc',
   },
   {
@@ -230,11 +237,11 @@ function buildConfigReadinessChecks(env: WorkerEnv): AdminConfigCheck[] {
     },
     {
       key: 'polar_billing',
-      label: 'Polar.sh Billing (3 Tiers + Webhooks)',
+      label: 'Polar.sh Billing (Starter/Team/Growth/Scale + Webhooks)',
       status: hasPolarProducts && hasPolarUrls && hasPolarSecrets ? 'ready' : 'missing',
       detail:
         hasPolarProducts && hasPolarUrls && hasPolarSecrets
-          ? 'Team/Growth/Scale URLs, product IDs & HMAC secrets active'
+          ? `${env.POLAR_STARTER_PRODUCT_ID?.trim() ? 'Starter/' : ''}Team/Growth/Scale URLs, product IDs & HMAC secrets active`
           : 'Incomplete Polar URLs, product IDs, or webhook secrets',
     },
     {
@@ -443,20 +450,11 @@ async function issueAdminSessionCookie(
   return { sid, setCookie };
 }
 
-async function renderDashboard(
-  request: Request,
-  env: WorkerEnv,
-  sid: string,
-  setCookies?: readonly string[],
-): Promise<Response> {
-  const secret = env.ADMIN_DASHBOARD_TOKEN!;
-  const csrfToken = await computeCsrfToken(secret, sid);
+async function buildAdminDashboardSnapshot(request: Request, env: WorkerEnv) {
   const url = new URL(request.url);
   const rawPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
   const page = Number.isFinite(rawPage) && rawPage >= 1 && rawPage <= 1000 ? rawPage : 1;
   const offset = (page - 1) * ADMIN_PAGE_SIZE;
-  const flashCode = url.searchParams.get('flash') ?? '';
-  const flashMessage = ALLOWED_FLASH_MESSAGES[flashCode];
 
   const [
     kpis,
@@ -494,12 +492,10 @@ async function renderDashboard(
   });
 
   const baseUrl = (env.APP_BASE_URL ?? '').trim().replace(/\/+$/, '') || url.origin;
-  const html = renderAdminDashboardHtml({
+  return {
     generatedAt: new Date().toISOString(),
     appBaseUrl: baseUrl,
     x402Enabled: env.ENABLE_X402 === 'true',
-    csrfToken,
-    flashMessage,
     page,
     hasMoreOrgs: orgSummaries.length === ADMIN_PAGE_SIZE,
     kpis,
@@ -513,6 +509,26 @@ async function renderDashboard(
     recentAudit,
     adminAuditLogs,
     canaryRuns,
+  };
+}
+
+async function renderDashboard(
+  request: Request,
+  env: WorkerEnv,
+  sid: string,
+  setCookies?: readonly string[],
+): Promise<Response> {
+  const secret = env.ADMIN_DASHBOARD_TOKEN!;
+  const csrfToken = await computeCsrfToken(secret, sid);
+  const url = new URL(request.url);
+  const flashCode = url.searchParams.get('flash') ?? '';
+  const flashMessage = ALLOWED_FLASH_MESSAGES[flashCode];
+  const snapshot = await buildAdminDashboardSnapshot(request, env);
+
+  const html = renderAdminDashboardHtml({
+    ...snapshot,
+    csrfToken,
+    flashMessage,
   });
 
   return htmlResponse(html, {
@@ -521,6 +537,145 @@ async function renderDashboard(
     setCookies,
     extraHeaders: { 'X-Robots-Tag': 'noindex, nofollow' },
   });
+}
+
+async function handleAdminApiRequest(
+  request: Request,
+  env: WorkerEnv,
+  pathname: string,
+  adminSecret: string,
+): Promise<Response> {
+  if (request.method === 'HEAD') {
+    const allow = pathname === '/admin/api/summary' ? 'GET' : 'POST';
+    return errorResponse(405, 'METHOD_NOT_ALLOWED', `Method HEAD not allowed for ${pathname}`, undefined, {
+      Allow: allow,
+    });
+  }
+
+  const rlKey = await buildClientRateLimitKey(request, env, 'admin_api_auth');
+  const rl = await checkRateLimit(env.DB, rlKey, { limit: 60, windowSeconds: 60 });
+  const rlHeaders = buildRateLimitHeaders(rl);
+  if (!rl.allowed) {
+    return errorResponse(429, 'RATE_LIMITED', 'Too many admin API requests', undefined, rlHeaders);
+  }
+
+  const headerToken = extractHeaderAdminToken(request);
+  if (!headerToken) {
+    return errorResponse(401, 'UNAUTHORIZED', 'Missing administrator Bearer token', undefined, {
+      ...rlHeaders,
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
+  }
+  const validHeader = await constantTimeEqualAsync(headerToken, adminSecret);
+  if (!validHeader) {
+    logAdminLoginFailureTelemetry('header');
+    return errorResponse(401, 'UNAUTHORIZED', 'Invalid administrator token', undefined, {
+      ...rlHeaders,
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
+  }
+
+  if (pathname === '/admin/api/summary') {
+    if (request.method !== 'GET') {
+      return errorResponse(405, 'METHOD_NOT_ALLOWED', 'Use GET /admin/api/summary', undefined, {
+        Allow: 'GET',
+      });
+    }
+    const snapshot = await buildAdminDashboardSnapshot(request, env);
+    return jsonResponse(snapshot, 200, { 'X-Robots-Tag': 'noindex, nofollow' });
+  }
+
+  if (request.method !== 'POST') {
+    return errorResponse(405, 'METHOD_NOT_ALLOWED', `Use POST for ${pathname}`, undefined, {
+      Allow: 'POST',
+    });
+  }
+
+  if (pathname === '/admin/api/canary') {
+    const result = await runScheduled('0 3 * * *', env);
+    await auditAdminEvent(env, 'perseus-gateway', 'admin.canary_triggered', {
+      ok: result.ok,
+      steps: result.steps.length,
+    });
+    return jsonResponse({ ok: result.ok, canary: result }, 200, {
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
+  }
+
+  if (pathname === '/admin/api/checklist/toggle') {
+    let body: Record<string, unknown>;
+    try {
+      body = await readBoundedJsonObject(request, BODY_LIMITS.adminFormBytes);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) return errorResponse(413, err.code, err.message);
+      if (err instanceof InvalidBodyError) return errorResponse(400, err.code, err.message);
+      return errorResponse(400, 'INVALID_BODY', 'Malformed JSON body');
+    }
+    const itemId = typeof body.id === 'string' ? body.id.trim() : '';
+    const done = body.done;
+    const noteRaw = body.note;
+    if (!itemId || !ALLOWED_CHECKLIST_IDS.has(itemId)) {
+      return errorResponse(400, 'INVALID_CHECKLIST_ID', 'Unknown founder checklist item ID');
+    }
+    if (typeof done !== 'boolean') {
+      return errorResponse(400, 'INVALID_DONE_FLAG', 'done must be a boolean');
+    }
+    const note =
+      typeof noteRaw === 'string' && noteRaw.trim().length > 0 ? noteRaw.trim().slice(0, 500) : undefined;
+    await setAdminChecklistItem(env.DB, itemId, done, note);
+    await auditAdminEvent(env, 'perseus-gateway', 'admin.checklist_updated', {
+      itemId,
+      done,
+    });
+    return jsonResponse({ ok: true, id: itemId, done, note }, 200, {
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
+  }
+
+  if (pathname === '/admin/api/orgs/toggle-trust') {
+    let body: Record<string, unknown>;
+    try {
+      body = await readBoundedJsonObject(request, BODY_LIMITS.adminFormBytes);
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) return errorResponse(413, err.code, err.message);
+      if (err instanceof InvalidBodyError) return errorResponse(400, err.code, err.message);
+      return errorResponse(400, 'INVALID_BODY', 'Malformed JSON body');
+    }
+    const orgId = typeof body.orgId === 'string' ? body.orgId.trim() : '';
+    const enableBool = typeof body.enable === 'boolean' ? body.enable : body.enable === 1 || body.enable === '1';
+    const enable = enableBool ? 1 : 0;
+    if (!orgId) {
+      return errorResponse(400, 'MISSING_ORG_ID', 'orgId is required');
+    }
+    const existingOrg = await getOrgById(env.DB, orgId);
+    if (!existingOrg) {
+      return errorResponse(404, 'ORG_NOT_FOUND', 'Organization not found');
+    }
+    await env.DB.prepare('UPDATE orgs SET trust_badge_public = ?, updated_at = ? WHERE id = ?')
+      .bind(enable, new Date().toISOString(), existingOrg.id)
+      .run();
+    await appendAuditLog(env.DB, {
+      orgId: existingOrg.id,
+      actorType: 'admin',
+      actorId: 'perseus-gateway',
+      action: enable === 1 ? 'org.public_trust_enabled' : 'org.public_trust_disabled',
+      resourceType: 'org',
+      resourceId: existingOrg.id,
+      details: { trustBadgePublic: enable === 1 },
+    });
+    await auditAdminEvent(
+      env,
+      'perseus-gateway',
+      enable === 1 ? 'admin.org_trust_enabled' : 'admin.org_trust_disabled',
+      { trustBadgePublic: enable === 1 },
+      existingOrg.id,
+    );
+    return jsonResponse({ ok: true, orgId: existingOrg.id, trustBadgePublic: enable === 1 }, 200, {
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
+  }
+
+  return errorResponse(404, 'ADMIN_API_ROUTE_NOT_FOUND', 'Unknown /admin/api route');
 }
 
 export async function handleAdminRequest(
@@ -535,6 +690,33 @@ export async function handleAdminRequest(
       'ADMIN_DISABLED',
       'Admin console is disabled: ADMIN_DASHBOARD_TOKEN must be configured with at least 32 characters.',
     );
+  }
+
+  // Hardened JSON API for unified Perseus Command Platform gateway
+  if (pathname.startsWith('/admin/api/')) {
+    return handleAdminApiRequest(request, env, pathname, adminSecret);
+  }
+
+  // Retire standalone /admin HTML UI in production when PERSEUS_ADMIN_URL is configured
+  const perseusUrl = env.PERSEUS_ADMIN_URL?.trim().replace(/\/+$/, '');
+  if (
+    perseusUrl &&
+    perseusUrl.startsWith('https://') &&
+    request.method === 'GET' &&
+    (pathname === '/admin' || pathname === '/admin/') &&
+    extractHeaderAdminToken(request) === null
+  ) {
+    const redirectResp = new Response(null, {
+      status: 302,
+      headers: {
+        Location: `${perseusUrl}/#nhi-as-code`,
+      },
+    });
+    return applySecurityHeaders(redirectResp, {
+      kind: 'html',
+      noStore: true,
+      extraHeaders: { 'X-Robots-Tag': 'noindex, nofollow' },
+    });
   }
 
   const baseUrl =

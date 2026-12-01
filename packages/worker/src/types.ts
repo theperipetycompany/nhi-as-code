@@ -76,9 +76,11 @@ export interface WorkerEnv {
   readonly ALERT_FROM_EMAIL?: string;
   readonly OWNER_ALERT_EMAIL?: string;
   readonly GITHUB_APP_INSTALL_URL?: string;
+  readonly POLAR_STARTER_CHECKOUT_URL?: string;
   readonly POLAR_TEAM_CHECKOUT_URL?: string;
   readonly POLAR_SCALE_CHECKOUT_URL?: string;
   readonly POLAR_GROWTH_CHECKOUT_URL?: string;
+  readonly POLAR_STARTER_PRODUCT_ID?: string;
   readonly POLAR_TEAM_PRODUCT_ID?: string;
   readonly POLAR_GROWTH_PRODUCT_ID?: string;
   readonly POLAR_SCALE_PRODUCT_ID?: string;
@@ -107,6 +109,7 @@ export interface WorkerEnv {
   readonly VANTA_WEBHOOK_URL?: string;
   readonly DRATA_WEBHOOK_URL?: string;
   readonly CANARY_WEBHOOK_URL?: string;
+  readonly PERSEUS_ADMIN_URL?: string;
 }
 
 export interface ScheduledStepResult {
@@ -342,6 +345,7 @@ export interface AdminKpiSummary {
   readonly activeOrgs: number;
   readonly publicTrustOrgs: number;
   readonly freeOrgs: number;
+  readonly starterOrgs: number;
   readonly teamOrgs: number;
   readonly growthOrgs: number;
   readonly scaleOrgs: number;

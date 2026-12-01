@@ -84,24 +84,24 @@ test('demo command outputs GhostAction blast-radius report in terminal, json, sa
 test('CR-16, CR-54, L-05, L-07: strict parseArgv fails closed on unknown/missing flags, help lists env vars, and offboard terminal differs from markdown', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nhi-flags-'));
   try {
-    // Missing value on --fail-on MUST fail closed with exit 1 (NEVER silently pass CI with exit 0!)
+    // Missing value on --fail-on MUST fail closed with exit 2 (AX semantic usage exit code — NEVER silently pass CI with exit 0!)
     const f1 = createBufferIo({ cwd: dir });
-    assert.equal(await runCli(['scan', dir, '--fail-on'], f1.io), 1);
+    assert.equal(await runCli(['scan', dir, '--fail-on'], f1.io), 2);
     assert.ok(f1.getStderr().includes('Missing required value for flag "--fail-on"'));
 
-    // --fail-on followed by another flag MUST fail closed with exit 1
+    // --fail-on followed by another flag MUST fail closed with exit 2
     const f2 = createBufferIo({ cwd: dir });
-    assert.equal(await runCli(['scan', dir, '--fail-on', '--format', 'json'], f2.io), 1);
+    assert.equal(await runCli(['scan', dir, '--fail-on', '--format', 'json'], f2.io), 2);
     assert.ok(f2.getStderr().includes('Missing required value for flag "--fail-on"'));
 
-    // Unknown typo flag --failon MUST fail closed with exit 1
+    // Unknown typo flag --failon MUST fail closed with exit 2
     const f3 = createBufferIo({ cwd: dir });
-    assert.equal(await runCli(['scan', dir, '--failon', 'critical'], f3.io), 1);
+    assert.equal(await runCli(['scan', dir, '--failon', 'critical'], f3.io), 2);
     assert.ok(f3.getStderr().includes('Unknown flag "--failon"'));
 
-    // Empty --providers "" MUST fail closed with exit 1 (L-07)
+    // Empty --providers "" MUST fail closed with exit 2 (L-07)
     const f4 = createBufferIo({ cwd: dir });
-    assert.equal(await runCli(['scan', '--providers', ''], f4.io), 1);
+    assert.equal(await runCli(['scan', '--providers', ''], f4.io), 2);
     assert.ok(f4.getStderr().includes('--providers must list at least one valid provider'));
 
     // Short NHI_FINGERPRINT_SALT (< 8 chars) emits warning (L-05)
@@ -155,7 +155,7 @@ test('scan command scans local repo, honors --policy, --offboarded, --out, and -
       ],
       c.io,
     );
-    assert.equal(code, 2); // Critical findings trigger fail-on exit code 2
+    assert.equal(code, 1); // Critical findings trigger fail-on exit code 1 (AX semantic exit code)
     assert.ok(fs.existsSync(outFile));
 
     const parsed = JSON.parse(fs.readFileSync(outFile, 'utf8')) as {

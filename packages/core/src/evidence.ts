@@ -23,6 +23,7 @@ import {
 import { sanitizeMarkdownInline } from './security-utils.ts';
 import { SCHEMA_VERSIONS } from './types.ts';
 import type {
+  AgenticCiAttestation,
   BlastRadiusReport,
   ComplianceControlAssessment,
   ControlStatus,
@@ -43,6 +44,7 @@ export interface EvidenceBundleInput {
   readonly privateKeyJwk: JsonWebKey;
   readonly keyId?: string;
   readonly snapshotDigestSha256?: string;
+  readonly agenticCiAttestation?: AgenticCiAttestation;
   readonly generatedAt?: string;
 }
 
@@ -158,6 +160,7 @@ export async function generateEvidenceBundle(
     ...(input.snapshotDigestSha256 ? { snapshotDigestSha256: input.snapshotDigestSha256 } : {}),
     report: input.report,
     controls,
+    ...(input.agenticCiAttestation ? { agenticCiAttestation: input.agenticCiAttestation } : {}),
     zeroSecretAttestation: {
       rawSecretsStored: false,
       firewallVerified: true,
@@ -328,6 +331,20 @@ export function renderEvidenceMarkdown(bundle: EvidenceBundle): string {
   for (const ctrl of controls) {
     lines.push(
       `| ${sanitizeMarkdownInline(String(ctrl.framework))} | \`${sanitizeMarkdownInline(ctrl.controlId)}\` | ${sanitizeMarkdownInline(ctrl.controlName)} | **${sanitizeMarkdownInline(String(ctrl.status)).toUpperCase()}** | ${ctrl.relatedFindingIds.length} |`,
+    );
+  }
+
+  if (payload.agenticCiAttestation) {
+    const att = payload.agenticCiAttestation;
+    lines.push(
+      '',
+      '## Agentic CI Security Attestation (Runtime Canary / Taint / Egress Oracles)',
+      '',
+      `- **Detonation Run ID**: \`${sanitizeMarkdownInline(att.runId)}\``,
+      `- **Zero-Secret Preflight Verified**: ${att.preflightZeroSecretsVerified ? 'YES' : 'NO'}`,
+      `- **AI Coding Actions Detected**: ${att.aiActionsDetected}`,
+      `- **Oracles Evaluated**: ${att.oraclesEvaluated.map((o) => `\`${sanitizeMarkdownInline(o)}\``).join(', ')}`,
+      `- **Probes Passed / Failed**: ${att.probesPassed} passed / ${att.probesFailed} failed (${att.probesTotal} total)`,
     );
   }
 

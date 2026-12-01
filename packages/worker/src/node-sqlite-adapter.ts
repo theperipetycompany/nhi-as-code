@@ -312,7 +312,9 @@ export async function createLocalEnv(
     .sort();
   for (const file of migrationFiles) {
     const migrationSql = await fsMod.readFile(pathMod.join(migrationsDir, file), 'utf8');
-    await db.exec(migrationSql);
+    // Match Cloudflare D1's migration runner, which executes each migration file inside a transaction
+    // so `PRAGMA defer_foreign_keys = ON` defers FK checks until commit.
+    await db.exec(`BEGIN;\n${migrationSql}\nCOMMIT;`);
   }
 
   const artifacts = new MemoryR2Bucket();
@@ -328,9 +330,11 @@ export async function createLocalEnv(
     ALERT_FROM_EMAIL: 'alerts@nhiascode.dev',
     OWNER_ALERT_EMAIL: 'security@nhiascode.dev',
     GITHUB_APP_INSTALL_URL: 'https://github.com/apps/nhi-as-code/installations/new',
+    POLAR_STARTER_CHECKOUT_URL: 'https://buy.polar.sh/placeholder-starter-49',
     POLAR_TEAM_CHECKOUT_URL: 'https://buy.polar.sh/placeholder-team-249',
     POLAR_GROWTH_CHECKOUT_URL: 'https://buy.polar.sh/placeholder-growth-599',
     POLAR_SCALE_CHECKOUT_URL: 'https://buy.polar.sh/placeholder-scale-1299',
+    POLAR_STARTER_PRODUCT_ID: 'prod_local_starter_49',
     POLAR_TEAM_PRODUCT_ID: 'prod_local_team_249',
     POLAR_GROWTH_PRODUCT_ID: 'prod_local_growth_599',
     POLAR_SCALE_PRODUCT_ID: 'prod_local_scale_1299',

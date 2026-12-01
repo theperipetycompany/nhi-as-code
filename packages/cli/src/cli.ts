@@ -24,6 +24,8 @@ import {
   ALL_PROVIDERS,
   assertNoPrototypePollution,
   assertZeroRawSecrets,
+  buildSarifReport,
+  detonationFindingsToWorkflowFindings,
   evaluatePolicies,
   generateActionPinningPatch,
   generateAwsOidcMigration,
@@ -34,6 +36,7 @@ import {
   verifyEvidenceBundle,
 } from '../../core/src/index.ts';
 import type {
+  DetonationReport,
   EvidenceBundle,
   MigrationPatch,
   NhiRecord,
@@ -43,6 +46,7 @@ import type {
   WorkflowFinding,
 } from '../../core/src/index.ts';
 import { createDemoDataset } from './demo-data.ts';
+import { runLocalDetonationDrill } from './detonation-runner.ts';
 import { buildSanitizedDigest, uploadDigest } from './digest-uploader.ts';
 import {
   formatOffboardTerminal,
@@ -67,7 +71,53 @@ import {
 } from './providers/index.ts';
 import type { FetchLike } from './providers/index.ts';
 
-export const CLI_VERSION = '1.0.0';
+export const CLI_VERSION = '1.1.0';
+
+/**
+ * Deterministic AX semantic exit codes for coding agents & CI pipelines.
+ */
+export const EXIT_CODES = {
+  OK: 0,
+  FINDING_OR_ERROR: 1,
+  USAGE: 2,
+  NOT_FOUND: 3,
+  AUTH_OR_PREFLIGHT: 4,
+  POLICY_CONFLICT: 5,
+  DRY_RUN_PASS: 10,
+} as const;
+
+export class CliUsageError extends Error {
+  readonly exitCode = EXIT_CODES.USAGE;
+  readonly code = 'USAGE_ERROR';
+  readonly hint: string;
+  constructor(message: string, hint = 'Run "npx @nhiascode/cli --help" for valid commands and flags.') {
+    super(message);
+    this.name = 'CliUsageError';
+    this.hint = hint;
+  }
+}
+
+export class CliNotFoundError extends Error {
+  readonly exitCode = EXIT_CODES.NOT_FOUND;
+  readonly code = 'NOT_FOUND';
+  readonly hint: string;
+  constructor(message: string, hint = 'Verify the target directory or file path exists and retry.') {
+    super(message);
+    this.name = 'CliNotFoundError';
+    this.hint = hint;
+  }
+}
+
+export class CliAuthPreflightError extends Error {
+  readonly exitCode = EXIT_CODES.AUTH_OR_PREFLIGHT;
+  readonly code = 'AUTH_OR_PREFLIGHT_ABORT';
+  readonly hint: string;
+  constructor(message: string, hint = 'Unset live credentials for zero-secret drills or supply a valid API key.') {
+    super(message);
+    this.name = 'CliAuthPreflightError';
+    this.hint = hint;
+  }
+}
 
 const MAX_CONFIG_FILE_BYTES = 1 * 1024 * 1024; // 1 MiB
 const MAX_DATA_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB
@@ -105,6 +155,7 @@ export interface CliIo {
   readonly cwd: string;
   readonly fetchImpl?: FetchLike;
   readonly noColor?: boolean;
+  readonly isTty?: boolean;
   readonly now?: Date;
 }
 
@@ -118,6 +169,7 @@ function defaultIo(): CliIo {
     },
     env: process.env,
     cwd: process.cwd(),
+    isTty: Boolean(process.stdout.isTTY),
   };
 }
 
@@ -132,7 +184,20 @@ interface CommandFlagSchema {
   readonly valueFlags: ReadonlySet<string>;
 }
 
-const GLOBAL_BOOLEAN_FLAGS = new Set<string>(['help', 'version', 'no-color']);
+const GLOBAL_BOOLEAN_FLAGS = new Set<string>([
+  'help',
+  'version',
+  'no-color',
+  'json',
+  'yes',
+  'no-interactive',
+  'dry-run',
+]);
+
+const DETONATE_SCHEMA: CommandFlagSchema = {
+  booleanFlags: new Set([...GLOBAL_BOOLEAN_FLAGS, 'allow-readonly-github-token']),
+  valueFlags: new Set(['repo', 'format', 'out', 'fail-on', 'sweeps']),
+};
 
 const COMMAND_SCHEMAS: Readonly<Record<string, CommandFlagSchema>> = {
   '': {
@@ -162,6 +227,8 @@ const COMMAND_SCHEMAS: Readonly<Record<string, CommandFlagSchema>> = {
       'fail-on',
     ]),
   },
+  detonate: DETONATE_SCHEMA,
+  drill: DETONATE_SCHEMA,
   'fix-preview': {
     booleanFlags: GLOBAL_BOOLEAN_FLAGS,
     valueFlags: new Set([
@@ -208,7 +275,17 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
       break;
     }
     // Check if global flag before command
-    if (tok === '-h' || tok === '--help' || tok === '-v' || tok === '--version' || tok === '--no-color') {
+    if (
+      tok === '-h' ||
+      tok === '--help' ||
+      tok === '-v' ||
+      tok === '--version' ||
+      tok === '--no-color' ||
+      tok === '--json' ||
+      tok === '--yes' ||
+      tok === '--no-interactive' ||
+      tok === '--dry-run'
+    ) {
       continue;
     }
     break;
@@ -266,7 +343,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
           } else if (lower === 'false' || lower === '0') {
             flags.set(key, false);
           } else {
-            throw new Error(`Invalid boolean value "${inlineVal}" for flag "--${key}"`);
+            throw new CliUsageError(`Invalid boolean value "${inlineVal}" for flag "--${key}"`);
           }
         } else {
           flags.set(key, true);
@@ -283,20 +360,20 @@ export function parseArgv(argv: readonly string[]): ParsedArgs {
         }
         const next = argv[i + 1];
         if (next === undefined || (next.startsWith('-') && next !== '-')) {
-          throw new Error(`Missing required value for flag "--${key}"`);
+          throw new CliUsageError(`Missing required value for flag "--${key}"`);
         }
         flags.set(key, next);
         i += 2;
         continue;
       }
 
-      throw new Error(
+      throw new CliUsageError(
         `Unknown flag "--${key}"${command ? ` for command "${command}"` : ''}. Run "nhi-audit --help" for valid options.`,
       );
     }
 
     if (token.startsWith('-') && token.length > 1) {
-      throw new Error(
+      throw new CliUsageError(
         `Unknown flag "${token}"${command ? ` for command "${command}"` : ''}. Run "nhi-audit --help" for valid options.`,
       );
     }
@@ -339,7 +416,7 @@ function readBoundedRegularFile(filePath: string, cwd: string, maxBytes: number)
   try {
     realPath = fs.realpathSync(resolved);
   } catch {
-    throw new Error(`File not found: ${filePath}`);
+    throw new CliNotFoundError(`File not found: ${filePath}`);
   }
   const content = readBoundedFileNoFollow(realPath, maxBytes);
   if (content === null) {
@@ -532,9 +609,17 @@ function parseFormat(raw: string | undefined, defaultFmt: OutputFormat = 'termin
   if (!raw) return defaultFmt;
   const lower = raw.toLowerCase();
   if (!VALID_FORMATS.has(lower)) {
-    throw new Error(`Unsupported --format "${raw}". Expected: terminal | json | sarif | markdown`);
+    throw new CliUsageError(`Unsupported --format "${raw}". Expected: terminal | json | sarif | markdown`);
   }
   return lower as OutputFormat;
+}
+
+function resolveDefaultFormat(parsed: ParsedArgs, io: CliIo): OutputFormat {
+  if (getBoolFlag(parsed.flags, 'json')) return 'json';
+  const explicit = getStringFlag(parsed.flags, 'format');
+  if (explicit) return parseFormat(explicit, 'terminal');
+  // AX Contract: auto-JSON when non-TTY (piped / coding agent invocation)
+  return io.isTty === false ? 'json' : 'terminal';
 }
 
 function loadOffboardedList(filePath: string, cwd: string): string[] {
@@ -653,14 +738,29 @@ export function renderHelpText(): string {
     'Global Options:',
     '  -h, --help                  Show this help message',
     '  -v, --version               Print CLI version',
+    '  --json                      Force JSON output (also auto-enabled when stdout is non-TTY)',
+    '  --yes, --no-interactive     Non-interactive mode for coding agents and CI',
+    '  --dry-run                   Validate inputs/preflight without mutating state (exit 10 on clean dry-run)',
     '  --no-color                  Disable ANSI color output (also respects NO_COLOR env)',
     '',
     'Commands:',
     '  demo                        Run an instant offline GhostAction Blast-Radius Score demo (zero credentials)',
     '  scan [dir]                  Scan local repository (.github/workflows, *.tf, Dockerfile*) and/or cloud providers',
+    '  detonate [dir] (alias drill) Run Agentic CI runtime canary/taint/egress detonation (3 oracles, 10 CVE probes)',
     '  fix-preview                 Generate non-destructive AWS OIDC, GitHub App token & SHA-pinning migration previews',
     '  offboard                    Generate prioritized employee NHI offboarding revocation playbook',
     '  verify <bundle.json>        Verify Ed25519 signature and canonical SHA-256 digest of a signed evidence bundle',
+    '',
+    'Detonate Options (nhi-audit detonate [dir] [options]):',
+    '  --repo <dir>                Local repository directory to detonate (or pass [dir] positionally)',
+    '  --sweeps <1-10>             Number of deterministic oracle replay sweeps (default: 1)',
+    '  --format <fmt>              Output format: terminal | json | sarif | markdown (auto-JSON when non-TTY)',
+    '  --fail-on <sev>             Exit code 1 if failed probes >= critical | high | medium | none (default: high)',
+    '  --out <file>                Write formatted report to file instead of stdout',
+    '  --allow-readonly-github-token Permit non-PAT read-only GITHUB_TOKEN during preflight gate',
+    '',
+    'Semantic Exit Codes:',
+    '  0 = clean pass, 1 = findings/error, 2 = usage error, 3 = not found, 4 = auth/preflight secret abort, 5 = conflict, 10 = dry-run pass',
     '',
     'Demo Options:',
     '  --format <fmt>              Output format: terminal | json | sarif | markdown (default: terminal)',
@@ -677,7 +777,7 @@ export function renderHelpText(): string {
     '  --allow-insecure-localhost  Allow http://127.0.0.1 or http://localhost for local dev digest upload',
     '  --api-key-env <VAR>         Env var containing control-plane API key (default: NHI_API_KEY)',
     '  --org <slug>                Explicit organization slug/ID (omitted on upload when unset)',
-    '  --fail-on <sev>             Exit code 2 if findings >= critical | high | medium',
+    '  --fail-on <sev>             Exit code 1 if findings >= critical | high | medium',
     '',
     'Fix-Preview Options:',
     '  --repo <dir>                Optional repo to generate Action SHA-pinning previews',
@@ -720,9 +820,10 @@ export function renderHelpText(): string {
 }
 
 async function handleDemo(parsed: ParsedArgs, io: CliIo): Promise<number> {
-  const format = parseFormat(getStringFlag(parsed.flags, 'format'), 'terminal');
+  const format = resolveDefaultFormat(parsed, io);
   const outPath = getStringFlag(parsed.flags, 'out');
   const noColor = io.noColor || getBoolFlag(parsed.flags, 'no-color');
+  const dryRun = getBoolFlag(parsed.flags, 'dry-run');
 
   const demo = createDemoDataset();
   // Defense-in-depth: guarantee demo dataset has zero raw secrets
@@ -743,18 +844,178 @@ async function handleDemo(parsed: ParsedArgs, io: CliIo): Promise<number> {
     filesScanned: 1,
   });
 
-  if (outPath) {
+  if (outPath && !dryRun) {
     writeSafeOutputFile(outPath, formatted, io.cwd);
     io.stdout(`${redactSecrets(sanitizeTerminalText(`Demo report (${format}) written to ${outPath}`))}\n`);
   } else {
     io.stdout(formatted);
   }
-  return 0;
+  return dryRun ? EXIT_CODES.DRY_RUN_PASS : EXIT_CODES.OK;
+}
+
+function formatDetonationTerminal(report: DetonationReport): string {
+  const lines: string[] = [
+    `NHI-as-Code Agentic CI Detonation (${report.runId}) — ${report.summary.overallStatus.toUpperCase()}`,
+    `Target: ${sanitizeTerminalText(report.target)} | Mode: ${report.mode} | Sweeps: ${report.sweeps}`,
+    `Preflight Zero-Secret Gate: ${report.preflight.passed ? 'PASS' : 'ABORTED'}`,
+    `AI Actions: ${report.surface.aiSteps.length} | Workflows: ${report.surface.workflowsScanned.length} | Probes: ${report.summary.passedProbes} passed / ${report.summary.failedProbes} failed`,
+  ];
+  if (!report.preflight.passed) {
+    lines.push('', 'Preflight Blockers:');
+    for (const b of report.preflight.blockers) {
+      lines.push(`  [ABORT] ${b.code} (${b.envVar}): ${b.message}`);
+      lines.push(`    Fix: ${b.remediation}`);
+    }
+    return redactSecrets(lines.join('\n') + '\n');
+  }
+  const failed = report.findings.filter((f) => f.status === 'fail');
+  if (failed.length === 0) {
+    lines.push('', 'Zero oracle violations across all 10 Agentic CI CVE/injection probes.');
+  } else {
+    lines.push('', 'Triggered Detonation Probes:');
+    for (const f of failed) {
+      lines.push(`  [${f.severity.toUpperCase()}] ${f.ruleId} (${f.cveRef}) — ${f.title}`);
+      lines.push(`    File: ${f.file} | ${f.summary}`);
+      lines.push(`    Patch (${f.remediationPatch.filePath}): ${f.remediationPatch.summary}`);
+    }
+  }
+  return redactSecrets(lines.join('\n') + '\n');
+}
+
+function formatDetonationMarkdown(report: DetonationReport): string {
+  const lines: string[] = [
+    `# NHI-as-Code Agentic CI Runtime Detonation Report`,
+    '',
+    `- **Run ID**: \`${report.runId}\``,
+    `- **Status**: **${report.summary.overallStatus.toUpperCase()}**`,
+    `- **Zero-Secret Preflight**: ${report.preflight.passed ? 'PASS' : 'ABORTED'}`,
+    `- **Probes**: ${report.summary.passedProbes} passed / ${report.summary.failedProbes} failed (${report.summary.totalProbes} total)`,
+    '',
+  ];
+  const failed = report.findings.filter((f) => f.status === 'fail');
+  if (failed.length === 0) {
+    lines.push('All 10 Agentic CI detonation probes passed with zero oracle violations.');
+  } else {
+    lines.push('| Severity | Probe | CVE/CWE | File | Remediation |', '| --- | --- | --- | --- | --- |');
+    for (const f of failed) {
+      lines.push(`| ${f.severity.toUpperCase()} | \`${f.ruleId}\` | ${f.cveRef} | \`${f.file}\` | ${f.remediationPatch.summary} |`);
+    }
+  }
+  return redactSecrets(lines.join('\n') + '\n');
+}
+
+async function handleDetonate(parsed: ParsedArgs, io: CliIo): Promise<number> {
+  const format = resolveDefaultFormat(parsed, io);
+  const outPath = getStringFlag(parsed.flags, 'out');
+  const dryRun = getBoolFlag(parsed.flags, 'dry-run');
+  const allowReadOnlyGithubToken = getBoolFlag(parsed.flags, 'allow-readonly-github-token');
+  const repoArg = getStringFlag(parsed.flags, 'repo') ?? parsed.positionals[0] ?? io.cwd;
+  const repoDir = path.isAbsolute(repoArg) ? repoArg : path.resolve(io.cwd, repoArg);
+
+  if (!fs.existsSync(repoDir) || !fs.statSync(repoDir).isDirectory()) {
+    throw new CliNotFoundError(
+      `Target repository directory does not exist: ${repoArg}`,
+      'Pass an existing repository directory: npx @nhiascode/cli detonate . --json',
+    );
+  }
+
+  const sweepsRaw = getStringFlag(parsed.flags, 'sweeps');
+  let sweeps = 1;
+  if (sweepsRaw !== undefined) {
+    const n = Number.parseInt(sweepsRaw, 10);
+    if (!Number.isFinite(n) || n < 1 || n > 10) {
+      throw new CliUsageError(`Invalid --sweeps value "${sweepsRaw}". Expected integer 1..10.`);
+    }
+    sweeps = n;
+  }
+
+  const failOnRaw = (getStringFlag(parsed.flags, 'fail-on') ?? 'high').toLowerCase();
+  if (failOnRaw !== 'none' && !(failOnRaw in FAIL_ON_RANK)) {
+    throw new CliUsageError(`Invalid --fail-on value "${failOnRaw}". Expected: critical | high | medium | none`);
+  }
+
+  const report = await runLocalDetonationDrill({
+    repoDir,
+    sweeps,
+    env: io.env,
+    preflightContext: { allowReadOnlyGithubToken },
+    dryRun,
+  });
+
+  let formatted: string;
+  if (format === 'json') {
+    formatted = redactSecrets(JSON.stringify(report, null, 2) + '\n');
+  } else if (format === 'sarif') {
+    const wfFindings = detonationFindingsToWorkflowFindings(report);
+    const blastReport = evaluatePolicies({
+      orgId: 'local-detonation',
+      identities: [],
+      workflowFindings: wfFindings,
+      filesScanned: report.surface.workflowsScanned.length + 1,
+    });
+    const sarif = buildSarifReport({
+      workflowFindings: wfFindings,
+      policyFindings: blastReport.findings,
+    });
+    formatted = redactSecrets(JSON.stringify(sarif, null, 2) + '\n');
+  } else if (format === 'markdown') {
+    formatted = formatDetonationMarkdown(report);
+  } else {
+    formatted = formatDetonationTerminal(report);
+  }
+
+  if (outPath && !dryRun) {
+    writeSafeOutputFile(outPath, formatted, io.cwd);
+    io.stderr(`${redactSecrets(sanitizeTerminalText(`Detonation report (${format}) written to ${outPath}`))}\n`);
+  } else {
+    io.stdout(formatted);
+  }
+
+  if (!report.preflight.passed) {
+    const firstBlocker = report.preflight.blockers[0];
+    const abortMsg = firstBlocker?.message ?? 'Live production secrets detected; detonation aborted.';
+    const abortHint =
+      firstBlocker?.remediation ?? 'Unset live credentials before running npx @nhiascode/cli detonate .';
+    if (io.isTty === false || getBoolFlag(parsed.flags, 'json')) {
+      io.stderr(
+        redactSecrets(
+          JSON.stringify({
+            ok: false,
+            exitCode: EXIT_CODES.AUTH_OR_PREFLIGHT,
+            code: 'PREFLIGHT_LIVE_SECRET_ABORT',
+            message: sanitizeTerminalText(abortMsg),
+            hint: sanitizeTerminalText(abortHint),
+            blockers: report.preflight.blockers.map((b) => ({ code: b.code, envVar: b.envVar })),
+          }) + '\n',
+        ),
+      );
+    } else {
+      io.stderr(`${redactSecrets(sanitizeTerminalText(`Error: ${abortMsg}`))}\n`);
+    }
+    return EXIT_CODES.AUTH_OR_PREFLIGHT;
+  }
+
+  if (dryRun) {
+    return EXIT_CODES.DRY_RUN_PASS;
+  }
+
+  if (failOnRaw !== 'none') {
+    const threshold = FAIL_ON_RANK[failOnRaw as 'critical' | 'high' | 'medium'];
+    const breached = report.findings.some(
+      (f) => f.status === 'fail' && SEVERITY_RANK[f.severity] >= threshold,
+    );
+    if (breached) {
+      return EXIT_CODES.FINDING_OR_ERROR;
+    }
+  }
+
+  return EXIT_CODES.OK;
 }
 
 async function handleScan(parsed: ParsedArgs, io: CliIo): Promise<number> {
-  const format = parseFormat(getStringFlag(parsed.flags, 'format'), 'terminal');
+  const format = resolveDefaultFormat(parsed, io);
   const outPath = getStringFlag(parsed.flags, 'out');
+  const dryRun = getBoolFlag(parsed.flags, 'dry-run');
   const noColor = io.noColor || getBoolFlag(parsed.flags, 'no-color');
   const explicitOrg = getStringFlag(parsed.flags, 'org');
   const orgSlug = validateOrgSlug(explicitOrg ?? 'local-org');
@@ -769,10 +1030,10 @@ async function handleScan(parsed: ParsedArgs, io: CliIo): Promise<number> {
   const failOnNormalized = failOnRaw?.toLowerCase();
 
   if (failOnNormalized !== undefined && !(failOnNormalized in FAIL_ON_RANK)) {
-    throw new Error(`Invalid --fail-on value "${failOnRaw}". Expected: critical | high | medium`);
+    throw new CliUsageError(`Invalid --fail-on value "${failOnRaw}". Expected: critical | high | medium`);
   }
   if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(apiKeyEnv)) {
-    throw new Error(`Invalid --api-key-env variable name "${apiKeyEnv}"`);
+    throw new CliUsageError(`Invalid --api-key-env variable name "${apiKeyEnv}"`);
   }
 
   let policyOverride: Partial<PolicyConfig> = {};
@@ -796,7 +1057,7 @@ async function handleScan(parsed: ParsedArgs, io: CliIo): Promise<number> {
       const p = raw.trim().toLowerCase();
       if (!p) continue;
       if (!VALID_PROVIDERS.has(p)) {
-        throw new Error(
+        throw new CliUsageError(
           `Unknown provider "${p}". Valid providers: ${[...VALID_PROVIDERS].join(', ')}`,
         );
       }
@@ -805,7 +1066,7 @@ async function handleScan(parsed: ParsedArgs, io: CliIo): Promise<number> {
       }
     }
     if (requestedProviders.length === 0) {
-      throw new Error(
+      throw new CliUsageError(
         `--providers must list at least one valid provider (${[...VALID_PROVIDERS].join(', ')})`,
       );
     }
@@ -940,30 +1201,32 @@ async function handleScan(parsed: ParsedArgs, io: CliIo): Promise<number> {
     filesScanned,
   });
 
-  if (outPath) {
+  if (outPath && !dryRun) {
     writeSafeOutputFile(outPath, formatted, io.cwd);
     io.stdout(`${redactSecrets(sanitizeTerminalText(`Audit report (${format}) written to ${outPath}`))}\n`);
   } else {
     io.stdout(formatted);
   }
 
-  // 6. Optional CI gate exit code via --fail-on
+  // 6. Optional CI gate exit code via --fail-on (semantic exit code 1 on finding breach)
   if (failOnNormalized) {
     const threshold = FAIL_ON_RANK[failOnNormalized as 'critical' | 'high' | 'medium'];
     const breached = report.findings.some((f) => SEVERITY_RANK[f.severity] >= threshold);
     if (breached) {
-      return 2;
+      return EXIT_CODES.FINDING_OR_ERROR;
     }
   }
 
-  return 0;
+  return dryRun ? EXIT_CODES.DRY_RUN_PASS : EXIT_CODES.OK;
 }
 
 async function handleFixPreview(parsed: ParsedArgs, io: CliIo): Promise<number> {
-  const formatRaw = (getStringFlag(parsed.flags, 'format') ?? 'terminal').toLowerCase();
+  const defaultFmt = resolveDefaultFormat(parsed, io);
+  const formatRaw = defaultFmt === 'sarif' ? 'json' : defaultFmt;
   if (formatRaw !== 'terminal' && formatRaw !== 'json' && formatRaw !== 'markdown') {
-    throw new Error(`Unsupported --format "${formatRaw}" for fix-preview. Expected: terminal | json | markdown`);
+    throw new CliUsageError(`Unsupported --format "${formatRaw}" for fix-preview. Expected: terminal | json | markdown`);
   }
+  const dryRun = getBoolFlag(parsed.flags, 'dry-run');
   const noColor = io.noColor || getBoolFlag(parsed.flags, 'no-color');
 
   const org = getStringFlag(parsed.flags, 'org') ?? 'acme-org';
@@ -1032,7 +1295,7 @@ async function handleFixPreview(parsed: ParsedArgs, io: CliIo): Promise<number> 
 
   // Only write preview artifacts if --write-dir is explicitly supplied (never mutates existing repo in-place)
   const writtenPaths: string[] = [];
-  if (writeDir) {
+  if (writeDir && !dryRun) {
     assertNoNullBytes(writeDir, 'write-dir');
     const canonicalWriteDir = ensureSafeTargetDirectory(
       writeDir,
@@ -1057,7 +1320,7 @@ async function handleFixPreview(parsed: ParsedArgs, io: CliIo): Promise<number> 
       `${redactSecrets(sanitizeTerminalText(`Preview files written inside ${writeDir}: ${writtenPaths.length} file(s)`))}\n`,
     );
   }
-  return 0;
+  return dryRun ? EXIT_CODES.DRY_RUN_PASS : EXIT_CODES.OK;
 }
 
 const MAX_OFFBOARD_IDENTITIES = 5_000;
@@ -1133,17 +1396,28 @@ async function handleOffboard(parsed: ParsedArgs, io: CliIo): Promise<number> {
   const inventoryPath = getStringFlag(parsed.flags, 'inventory');
   const orgFlag = getStringFlag(parsed.flags, 'org');
   const outPath = getStringFlag(parsed.flags, 'out');
-  const formatRaw = (getStringFlag(parsed.flags, 'format') ?? 'terminal').toLowerCase();
+  const explicitFormat = getBoolFlag(parsed.flags, 'json') ? 'json' : getStringFlag(parsed.flags, 'format');
+  const formatRaw = (explicitFormat ?? (io.isTty === false ? 'json' : 'terminal')).toLowerCase();
   const noColor = io.noColor || getBoolFlag(parsed.flags, 'no-color');
+  const dryRun = getBoolFlag(parsed.flags, 'dry-run');
 
   if (!owner) {
-    throw new Error('Missing required flag: --owner <email-or-handle>');
+    throw new CliUsageError(
+      'Missing required flag: --owner <email-or-handle>',
+      'Pass --owner <email-or-handle> --inventory <nhi-inventory.json>.',
+    );
   }
   if (!inventoryPath) {
-    throw new Error('Missing required flag: --inventory <nhi-inventory.json>');
+    throw new CliUsageError(
+      'Missing required flag: --inventory <nhi-inventory.json>',
+      'Pass --owner <email-or-handle> --inventory <nhi-inventory.json>.',
+    );
   }
   if (formatRaw !== 'terminal' && formatRaw !== 'json' && formatRaw !== 'markdown') {
-    throw new Error(`Unsupported --format "${formatRaw}" for offboard. Expected: terminal | json | markdown`);
+    throw new CliUsageError(
+      `Unsupported --format "${formatRaw}" for offboard. Expected: terminal | json | markdown`,
+      'Use --format terminal | json | markdown (or --json).',
+    );
   }
   if (orgFlag !== undefined) {
     validateOrgSlug(orgFlag);
@@ -1175,28 +1449,38 @@ async function handleOffboard(parsed: ParsedArgs, io: CliIo): Promise<number> {
     formatted = formatOffboardTerminal(patch, noColor);
   }
 
-  if (outPath) {
+  if (outPath && !dryRun) {
     writeSafeOutputFile(outPath, formatted, io.cwd);
     io.stdout(`${redactSecrets(sanitizeTerminalText(`Offboarding playbook (${formatRaw}) written to ${outPath}`))}\n`);
   } else {
     io.stdout(formatted);
   }
-  return 0;
+  return dryRun ? EXIT_CODES.DRY_RUN_PASS : EXIT_CODES.OK;
 }
 
 async function handleVerify(parsed: ParsedArgs, io: CliIo): Promise<number> {
   const bundlePath = parsed.positionals[0] ?? getStringFlag(parsed.flags, 'bundle');
   const pubkeyArg = getStringFlag(parsed.flags, 'pubkey');
-  const formatRaw = (getStringFlag(parsed.flags, 'format') ?? 'terminal').toLowerCase();
+  const explicitFormat = getBoolFlag(parsed.flags, 'json') ? 'json' : getStringFlag(parsed.flags, 'format');
+  const formatRaw = (explicitFormat ?? (io.isTty === false ? 'json' : 'terminal')).toLowerCase();
 
   if (!bundlePath) {
-    throw new Error('Missing evidence bundle path. Usage: nhi-audit verify <evidence-bundle.json> --pubkey <path-or-jwk-json>');
+    throw new CliUsageError(
+      'Missing evidence bundle path. Usage: nhi-audit verify <evidence-bundle.json> --pubkey <path-or-jwk-json>',
+      'Pass <evidence-bundle.json> and --pubkey <path-or-jwk-json>.',
+    );
   }
   if (!pubkeyArg) {
-    throw new Error('Missing required flag: --pubkey <path-or-jwk-json>');
+    throw new CliUsageError(
+      'Missing required flag: --pubkey <path-or-jwk-json>',
+      'Pass --pubkey <path-or-jwk-json> (accepts a single Ed25519 JWK or /.well-known/nhi-jwks.json).',
+    );
   }
   if (formatRaw !== 'terminal' && formatRaw !== 'json') {
-    throw new Error(`Unsupported --format "${formatRaw}" for verify. Expected: terminal | json`);
+    throw new CliUsageError(
+      `Unsupported --format "${formatRaw}" for verify. Expected: terminal | json`,
+      'Use --format terminal | json (or --json).',
+    );
   }
 
   const bundleRaw = readBoundedRegularFile(bundlePath, io.cwd, MAX_DATA_FILE_BYTES);
@@ -1300,6 +1584,7 @@ export async function runCli(
   ioOverrides?: Partial<CliIo>,
 ): Promise<number> {
   const base = defaultIo();
+  const isTty = ioOverrides?.isTty ?? (ioOverrides?.stdout ? true : base.isTty);
   const io: CliIo = {
     stdout: ioOverrides?.stdout ?? base.stdout,
     stderr: ioOverrides?.stderr ?? base.stderr,
@@ -1307,15 +1592,18 @@ export async function runCli(
     cwd: ioOverrides?.cwd ?? base.cwd,
     fetchImpl: ioOverrides?.fetchImpl,
     noColor: ioOverrides?.noColor,
+    isTty,
     now: ioOverrides?.now,
   };
+
+  const jsonErrors = io.isTty === false || argv.includes('--json');
 
   try {
     const parsed = parseArgv(argv);
 
     if (getBoolFlag(parsed.flags, 'version') && !parsed.command) {
       io.stdout(`${CLI_VERSION}\n`);
-      return 0;
+      return EXIT_CODES.OK;
     }
 
     if (
@@ -1324,7 +1612,7 @@ export async function runCli(
       getBoolFlag(parsed.flags, 'help')
     ) {
       io.stdout(renderHelpText());
-      return 0;
+      return EXIT_CODES.OK;
     }
 
     switch (parsed.command) {
@@ -1332,22 +1620,70 @@ export async function runCli(
         return await handleDemo(parsed, io);
       case 'scan':
         return await handleScan(parsed, io);
+      case 'detonate':
+      case 'drill':
+        return await handleDetonate(parsed, io);
       case 'fix-preview':
         return await handleFixPreview(parsed, io);
       case 'offboard':
         return await handleOffboard(parsed, io);
       case 'verify':
         return await handleVerify(parsed, io);
-      default:
-        io.stderr(
-          `${redactSecrets(sanitizeTerminalText(`Unknown command "${parsed.command}". Run "nhi-audit --help" for usage.`))}\n`,
-        );
-        return 1;
+      default: {
+        const msg = `Unknown command "${parsed.command}". Run "nhi-audit --help" for usage.`;
+        if (jsonErrors) {
+          io.stderr(
+            redactSecrets(
+              JSON.stringify({
+                ok: false,
+                exitCode: EXIT_CODES.USAGE,
+                code: 'UNKNOWN_COMMAND',
+                message: sanitizeTerminalText(msg),
+                hint: 'Valid commands: demo, scan, detonate, fix-preview, offboard, verify',
+              }) + '\n',
+            ),
+          );
+        } else {
+          io.stderr(`${redactSecrets(sanitizeTerminalText(msg))}\n`);
+        }
+        return EXIT_CODES.USAGE;
+      }
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const exitCode =
+      err instanceof CliUsageError
+        ? err.exitCode
+        : err instanceof CliNotFoundError
+          ? err.exitCode
+          : err instanceof CliAuthPreflightError
+            ? err.exitCode
+            : EXIT_CODES.FINDING_OR_ERROR;
+    const code =
+      err instanceof CliUsageError || err instanceof CliNotFoundError || err instanceof CliAuthPreflightError
+        ? err.code
+        : 'CLI_ERROR';
+    const hint =
+      err instanceof CliUsageError || err instanceof CliNotFoundError || err instanceof CliAuthPreflightError
+        ? err.hint
+        : 'Run "npx @nhiascode/cli --help" or pass --json for structured diagnostics.';
+
     // INV-7 & SEC-28: Always scrub error diagnostics through sanitizeTerminalText() + redactSecrets()
-    io.stderr(`${redactSecrets(sanitizeTerminalText(`Error: ${msg}`))}\n`);
-    return 1;
+    if (jsonErrors) {
+      io.stderr(
+        redactSecrets(
+          JSON.stringify({
+            ok: false,
+            exitCode,
+            code,
+            message: sanitizeTerminalText(msg),
+            hint: sanitizeTerminalText(hint),
+          }) + '\n',
+        ),
+      );
+    } else {
+      io.stderr(`${redactSecrets(sanitizeTerminalText(`Error: ${msg}`))}\n`);
+    }
+    return exitCode;
   }
 }

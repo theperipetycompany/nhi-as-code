@@ -41,6 +41,7 @@ bucket_name = "nhi-as-code-artifacts"
 
 [vars]
 APP_BASE_URL = "https://nhiascode.dev"
+PERSEUS_ADMIN_URL = "https://theperipetycompany.com/perseus"
 GITHUB_APP_INSTALL_URL = "https://github.com/apps/nhi-as-code/installations/new"
 ED25519_KEY_ID = "nhi-as-code-v1"
 SECURITY_TXT_EXPIRES = "2027-11-01T00:00:00Z"
@@ -50,6 +51,7 @@ MAX_PAYLOAD_BYTES = "2097152"
 # Optional: set to a seeded, public_trust_enabled org slug (e.g. your own dogfooded org) to show a live Trust Center link in the nav
 PUBLIC_SHOWCASE_ORG_SLUG = "theperipetycompany"
 # Replace all placeholder- URLs with live Polar.sh checkout links before production deploy (enforced by scripts/deploy.sh)
+POLAR_STARTER_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_v9ZdDIu9siANbXshZYoFaq43CZbxgudTc2Hyt2hMI16"
 POLAR_TEAM_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_dcBLl1eKrXVZlooLxRiJlB6xilh6podcusQbL1gtdQs"
 POLAR_GROWTH_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_3oALwTrCk6Ln5gCgHWLCrNC0fZYVHbg9MfK2f4P1j3B"
 POLAR_SCALE_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_y8rDRdnpTTHttTvyjt6zmuta7JNhKQTCxFC0w3oH1ni"
@@ -62,6 +64,7 @@ POLAR_SCALE_CHECKOUT_URL = "https://buy.polar.sh/polar_cl_y8rDRdnpTTHttTvyjt6zmu
 # - GITHUB_OAUTH_CLIENT_SECRET (required for GitHub App User-to-Server OAuth installation ownership verification)
 # - POLAR_WEBHOOK_SECRET
 # - POLAR_CHECKOUT_SIGNING_SECRET (required for HMAC-signed tenant binding on Polar checkout sessions)
+# - POLAR_STARTER_PRODUCT_ID (required for Polar billing: exact Polar product ID mapping for Starter plans)
 # - POLAR_TEAM_PRODUCT_ID (required for Polar billing: exact Polar product ID mapping for Team plans)
 # - POLAR_GROWTH_PRODUCT_ID (required for Polar billing: exact Polar product ID mapping for Growth plans)
 # - POLAR_SCALE_PRODUCT_ID (required for Polar billing: exact Polar product ID mapping for Scale plans)

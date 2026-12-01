@@ -97,6 +97,9 @@ export function computeRiskGrade(blastRadiusScore: number, criticalCount = 0): R
 }
 
 function mapWorkflowFindingCategory(ruleId: string): FindingCategory {
+  if (ruleId.startsWith('FP-')) {
+    return 'agentic_ci_detonation';
+  }
   if (
     ruleId === 'NHI-WF-001' ||
     ruleId === 'NHI-WF-003' ||

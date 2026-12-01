@@ -13,40 +13,42 @@ export function renderDocsPageHtml(showcaseOrgSlug?: string): string {
 </section>
 
 <section class="card">
-  <h2>1. Zero-Secret Local CLI (<code>@nhiascode/cli</code>)</h2>
-  <pre><code># Instant interactive GhostAction blast-radius demo (zero credentials needed)
-npx @nhiascode/cli demo
-
-# Scan local workflows, Terraform OIDC policies, and Dockerfiles
-npx @nhiascode/cli scan . --format json
-
-# Generate confused-deputy-proof AWS OIDC Terraform + SHA-pinned workflow
-npx @nhiascode/cli fix-preview \\
+  <h2>1. Zero-Auth Local CLI (<code>@nhiascode/cli</code> — Auto-JSON When Piped)</h2>
+  <pre><code># Generate confused-deputy-proof AWS OIDC StringEquals Terraform + GitHub App token migration
+npx -y @nhiascode/cli fix-preview --json \\
   --org acme-saas --repo-name api --branch main \\
-  --aws-account 123456789012 --aws-region us-east-1 --aws-role github-actions-deploy
+  --aws-account 123456789012 --aws-region us-east-1 --aws-role github-actions-deploy --repo .
+
+# Run Agentic CI runtime canary/taint/egress detonation (3 oracles + 10 CVE probes, 1-turn patches)
+npx -y @nhiascode/cli detonate . --json
+
+# Scan local workflows, Terraform OIDC policies, and Dockerfiles (GhostAction blast-radius score)
+npx -y @nhiascode/cli scan . --json
 
 # Verify an Ed25519-signed SOC 2 / ISO 27001 evidence bundle offline
-npx @nhiascode/cli verify evidence.json --pubkey jwks.json</code></pre>
+npx -y @nhiascode/cli verify evidence.json --pubkey jwks.json --json</code></pre>
+  <p class="muted" style="margin:8px 0 0;">Semantic exit codes: <code>0</code> clean · <code>1</code> finding/error · <code>2</code> usage · <code>3</code> not-found · <code>4</code> auth/preflight secret abort · <code>10</code> dry-run pass. Agent docs: <a href="/llms.txt">/llms.txt</a>.</p>
 </section>
 
 <section class="card">
-  <h2>2. GitHub Action (SARIF + Optional Metadata-Only Upload)</h2>
-  <pre><code>- name: NHI-as-Code GhostAction &amp; OIDC Audit
-  uses: theperipetycompany/nhi-as-code-action@&lt;40-char-commit-sha&gt;
+  <h2>2. SHA-Pinned GitHub Action (OIDC Audit + Agentic CI Detonation + SARIF 2.1.0)</h2>
+  <pre><code>- name: NHI-as-Code OIDC Audit &amp; Agentic CI Detonation
+  uses: theperipetycompany/nhi-as-code-action@e0679be64e12e9217c90105671d4cdf1f4dac4ea # v1.1.0
   with:
     repo-path: .
-    fail-on: critical
+    fail-on: high
+    detonate: "true"
     sarif-output: nhi-results.sarif</code></pre>
 </section>
 
 <section class="card">
-  <h2>3. Read-Only MCP Server (<code>@nhiascode/mcp-server</code>)</h2>
-  <p class="muted">Expose deterministic NHI auditing and OIDC remediation generation to AI coding assistants with strict workspace containment and zero shell execution:</p>
+  <h2>3. Thin Remote MCP Server (<code>@nhiascode/mcp-server</code>)</h2>
+  <p class="muted">Use <code>@nhiascode/cli</code> for zero-overhead local scanning and detonation. Connect <code>@nhiascode/mcp-server</code> (Official MCP Registry: <code>dev.nhiascode/mcp-server</code>) for org-level OIDC/App remediation, offboarding playbooks, and Ed25519 evidence verification:</p>
   <pre><code>{
   "mcpServers": {
     "nhi-as-code": {
-      "command": "node",
-      "args": ["--experimental-strip-types", "packages/mcp/src/index.ts"]
+      "command": "npx",
+      "args": ["-y", "@nhiascode/mcp-server"]
     }
   }
 }</code></pre>
@@ -79,11 +81,11 @@ npx @nhiascode/cli verify evidence.json --pubkey jwks.json</code></pre>
 
 <section class="card" id="billing">
   <h2>5. Authenticated Polar Billing Checkout</h2>
-  <p class="muted">Paid plans (Team $249/mo, Growth $599/mo, Scale $1,299/mo) are initiated exclusively via <code>POST /api/v1/orgs/:org/billing/checkout</code> with a valid organization API key so every Polar subscription carries a server-signed HMAC-SHA256 <code>org_binding_token</code> verified on webhook delivery.</p>
+  <p class="muted">Paid plans (Starter $49/mo, Team $249/mo, Growth $599/mo, Scale $1,299/mo) are initiated exclusively via <code>POST /api/v1/orgs/:org/billing/checkout</code> with a valid organization API key so every Polar subscription carries a server-signed HMAC-SHA256 <code>org_binding_token</code> verified on webhook delivery.</p>
   <pre><code>curl -X POST https://nhiascode.dev/api/v1/orgs/YOUR_ORG/billing/checkout \\
   -H "Authorization: Bearer $NHI_API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"planTier":"team"}'</code></pre>
+  -d '{"planTier":"starter"}'</code></pre>
 </section>
 `;
 

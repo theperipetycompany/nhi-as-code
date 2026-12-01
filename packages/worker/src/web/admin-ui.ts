@@ -490,6 +490,7 @@ function formatPlanBadge(plan: string): string {
   if (plan === 'scale') return '<span class="pill pill-amber">Scale ($1,299)</span>';
   if (plan === 'growth') return '<span class="pill pill-cyan">Growth ($599)</span>';
   if (plan === 'team') return '<span class="pill pill-emerald">Team ($249)</span>';
+  if (plan === 'starter') return '<span class="pill pill-emerald">Starter ($49)</span>';
   return '<span class="pill">Free ($0)</span>';
 }
 
@@ -685,7 +686,7 @@ export function renderAdminDashboardHtml(vm: AdminDashboardViewModel): string {
       title: 'First Paying Polar Org',
       reached: k.activeSubscriptions >= 1,
       badge: k.activeSubscriptions >= 1 ? 'UNLOCKED' : '0 PAID',
-      detail: `${k.activeSubscriptions} active subscription(s) across Team ($249), Growth ($599), Scale ($1,299).`,
+      detail: `${k.activeSubscriptions} active subscription(s) across Starter ($49), Team ($249), Growth ($599), Scale ($1,299).`,
     },
     {
       title: '100+ Installs · Verified Publisher',
@@ -729,6 +730,7 @@ export function renderAdminDashboardHtml(vm: AdminDashboardViewModel): string {
     { label: 'Workflow Scanner (/)', href: '/' },
     { label: 'Zero-Secret Architecture', href: '/security' },
     { label: 'Docs & CLI (/docs)', href: '/docs' },
+    { label: 'Agent Docs (/llms.txt)', href: '/llms.txt' },
     { label: 'Live /api/health', href: '/api/health' },
     { label: 'Ed25519 JWKS', href: '/.well-known/nhi-jwks.json' },
     { label: 'security.txt', href: '/.well-known/security.txt' },
@@ -986,7 +988,7 @@ export function renderAdminDashboardHtml(vm: AdminDashboardViewModel): string {
           <div class="kpi-label">Estimated MRR</div>
           <div class="kpi-value" style="color:var(--emerald-bright);">$${escapeHtml(formatUsdFromCents(k.mrrCents))}</div>
           <div class="kpi-sub mono">
-            Team ($249) &times; ${k.teamOrgs} &middot; Growth ($599) &times; ${k.growthOrgs} &middot; Scale ($1,299) &times; ${k.scaleOrgs}
+            Starter ($49) &times; ${k.starterOrgs} &middot; Team ($249) &times; ${k.teamOrgs} &middot; Growth ($599) &times; ${k.growthOrgs} &middot; Scale ($1,299) &times; ${k.scaleOrgs}
           </div>
           <div class="subtle mono" style="margin-top:0.2rem;">
             ARR $${escapeHtml(formatUsdFromCents(k.arrCents))} &middot; ${k.activeSubscriptions} active sub(s)

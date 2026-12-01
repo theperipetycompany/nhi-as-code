@@ -1,6 +1,6 @@
 {
   "name": "@nhi-as-code/core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "dependencies": {},
@@ -12,6 +12,7 @@
     "./secret-guard": "./src/secret-guard.ts",
     "./security-utils": "./src/security-utils.ts",
     "./workflow-scanner": "./src/workflow-scanner.ts",
+    "./detonation": "./src/detonation.ts",
     "./scoring": "./src/scoring.ts",
     "./remediation": "./src/remediation.ts",
     "./evidence": "./src/evidence.ts"

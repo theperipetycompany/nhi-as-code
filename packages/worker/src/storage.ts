@@ -144,23 +144,26 @@ export function resolveFingerprintSalt(env: Pick<WorkerEnv, 'ORG_FINGERPRINT_SAL
 // Org & API Key Management / Constant-Time Auth
 // ---------------------------------------------------------------------------
 
+const ORG_SELECT_COLUMNS =
+  'id, slug, name, COALESCE(billing_plan_tier, plan_tier) AS plan_tier, policy_json, trust_badge_public, security_email, active, created_at, updated_at';
+
 export async function getOrgBySlug(db: D1LikeDatabase, slug: string): Promise<OrgRow | null> {
   return db
-    .prepare('SELECT * FROM orgs WHERE slug = ? AND active = 1 LIMIT 1')
+    .prepare(`SELECT ${ORG_SELECT_COLUMNS} FROM orgs WHERE slug = ? AND active = 1 LIMIT 1`)
     .bind(slug.trim().toLowerCase())
     .first<OrgRow>();
 }
 
 export async function getOrgById(db: D1LikeDatabase, orgId: string): Promise<OrgRow | null> {
   return db
-    .prepare('SELECT * FROM orgs WHERE id = ? AND active = 1 LIMIT 1')
+    .prepare(`SELECT ${ORG_SELECT_COLUMNS} FROM orgs WHERE id = ? AND active = 1 LIMIT 1`)
     .bind(orgId)
     .first<OrgRow>();
 }
 
 export async function listOrgs(db: D1LikeDatabase, limit = 100, offset = 0): Promise<OrgRow[]> {
   const res = await db
-    .prepare('SELECT * FROM orgs ORDER BY created_at DESC LIMIT ? OFFSET ?')
+    .prepare(`SELECT ${ORG_SELECT_COLUMNS} FROM orgs ORDER BY created_at DESC LIMIT ? OFFSET ?`)
     .bind(Math.max(1, Math.min(limit, 500)), Math.max(0, offset))
     .all<OrgRow>();
   return res.results;
@@ -176,7 +179,8 @@ export async function listOrgsForAuditVerification(
 ): Promise<OrgRow[]> {
   const res = await db
     .prepare(
-      `SELECT o.*
+      `SELECT o.id, o.slug, o.name, COALESCE(o.billing_plan_tier, o.plan_tier) AS plan_tier,
+              o.policy_json, o.trust_badge_public, o.security_email, o.active, o.created_at, o.updated_at
        FROM orgs o
        LEFT JOIN audit_log_checkpoints c ON c.org_id = o.id
        ORDER BY COALESCE(c.verified_at, '') ASC, o.created_at ASC
@@ -216,7 +220,7 @@ export async function listOrgsWithLatestPosture(
   const res = await db
     .prepare(
       `SELECT
-         o.id, o.slug, o.name, o.plan_tier, o.policy_json, o.trust_badge_public,
+         o.id, o.slug, o.name, COALESCE(o.billing_plan_tier, o.plan_tier) AS plan_tier, o.policy_json, o.trust_badge_public,
          o.security_email, o.active, o.created_at, o.updated_at,
          s.id AS snap_id, s.posture_score AS snap_posture_score,
          s.blast_radius_score AS snap_blast_radius_score, s.grade AS snap_grade,
@@ -351,7 +355,7 @@ export async function authenticateBearerKey(
   const keyPrefix12 = rawKey.slice(0, Math.min(12, rawKey.length));
   const candidates = await db
     .prepare(
-      `SELECT k.*, o.slug AS org_slug, o.name AS org_name, o.plan_tier AS org_plan_tier, o.active AS org_active
+      `SELECT k.*, o.slug AS org_slug, o.name AS org_name, COALESCE(o.billing_plan_tier, o.plan_tier) AS org_plan_tier, o.active AS org_active
        FROM api_keys k
        INNER JOIN orgs o ON o.id = k.org_id
        WHERE (k.key_prefix = ? OR k.key_prefix = ?) AND k.revoked_at IS NULL AND o.active = 1
@@ -1840,9 +1844,10 @@ export async function countMonthlyRemediationPrs(
 
 const PLAN_TIER_RANK: Readonly<Record<PlanTier, number>> = {
   free: 0,
-  team: 1,
-  growth: 2,
-  scale: 3,
+  starter: 1,
+  team: 2,
+  growth: 3,
+  scale: 4,
 };
 
 export async function computeHighestActiveOrgTier(
@@ -1956,10 +1961,11 @@ export async function getAdminKpiSummary(db: D1LikeDatabase): Promise<AdminKpiSu
            COUNT(*) AS total_orgs,
            COALESCE(SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END), 0) AS active_orgs,
            COALESCE(SUM(CASE WHEN trust_badge_public = 1 THEN 1 ELSE 0 END), 0) AS public_trust_orgs,
-           COALESCE(SUM(CASE WHEN plan_tier = 'free' THEN 1 ELSE 0 END), 0) AS free_orgs,
-           COALESCE(SUM(CASE WHEN plan_tier = 'team' THEN 1 ELSE 0 END), 0) AS team_orgs,
-           COALESCE(SUM(CASE WHEN plan_tier = 'growth' THEN 1 ELSE 0 END), 0) AS growth_orgs,
-           COALESCE(SUM(CASE WHEN plan_tier = 'scale' THEN 1 ELSE 0 END), 0) AS scale_orgs
+           COALESCE(SUM(CASE WHEN COALESCE(billing_plan_tier, plan_tier) = 'free' THEN 1 ELSE 0 END), 0) AS free_orgs,
+           COALESCE(SUM(CASE WHEN COALESCE(billing_plan_tier, plan_tier) = 'starter' THEN 1 ELSE 0 END), 0) AS starter_orgs,
+           COALESCE(SUM(CASE WHEN COALESCE(billing_plan_tier, plan_tier) = 'team' THEN 1 ELSE 0 END), 0) AS team_orgs,
+           COALESCE(SUM(CASE WHEN COALESCE(billing_plan_tier, plan_tier) = 'growth' THEN 1 ELSE 0 END), 0) AS growth_orgs,
+           COALESCE(SUM(CASE WHEN COALESCE(billing_plan_tier, plan_tier) = 'scale' THEN 1 ELSE 0 END), 0) AS scale_orgs
          FROM orgs`,
       )
       .first<Record<string, unknown>>(),
@@ -2031,6 +2037,7 @@ export async function getAdminKpiSummary(db: D1LikeDatabase): Promise<AdminKpiSu
     activeOrgs: Number(orgAgg?.active_orgs ?? 0),
     publicTrustOrgs: Number(orgAgg?.public_trust_orgs ?? 0),
     freeOrgs: Number(orgAgg?.free_orgs ?? 0),
+    starterOrgs: Number(orgAgg?.starter_orgs ?? 0),
     teamOrgs: Number(orgAgg?.team_orgs ?? 0),
     growthOrgs: Number(orgAgg?.growth_orgs ?? 0),
     scaleOrgs: Number(orgAgg?.scale_orgs ?? 0),

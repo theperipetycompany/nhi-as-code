@@ -42,6 +42,7 @@ import {
   errorResponse,
   generateCspNonce,
   htmlResponse,
+  textResponse,
 } from './security.ts';
 import {
   getLatestSnapshotForOrg,
@@ -61,6 +62,7 @@ import type {
 import { renderDocsPageHtml } from './web/docs.ts';
 import { renderLandingHtml } from './web/landing.ts';
 import { renderLegalPageHtml } from './web/legal.ts';
+import { renderLlmsTxt } from './web/llms-txt.ts';
 import { renderSecurityPageHtml } from './web/security-page.ts';
 import { renderTrustPortalHtml } from './web/trust.ts';
 import { handleGitHubWebhook, handlePolarWebhook } from './webhooks.ts';
@@ -125,6 +127,10 @@ async function routeRequest(
   if (pathname === '/.well-known/security.txt') {
     if (method !== 'GET') return methodNotAllowed(origMethod, pathname, 'GET, HEAD');
     return handleSecurityTxt(env);
+  }
+  if (pathname === '/llms.txt') {
+    if (method !== 'GET') return methodNotAllowed(origMethod, pathname, 'GET, HEAD');
+    return textResponse(renderLlmsTxt(env.APP_BASE_URL), 200, 'text/plain; charset=utf-8', 'public, max-age=3600');
   }
 
   // Public Web UI routes

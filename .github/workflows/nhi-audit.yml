@@ -25,15 +25,17 @@ jobs:
 
       - name: Run NHI-as-Code Action (Pull Request)
         if: github.event_name == 'pull_request'
-        uses: theperipetycompany/nhi-as-code-action@b5d3e0554d1f1c8566681a04e4ab6d16b850ed9c # v1.0.1
+        uses: theperipetycompany/nhi-as-code-action@e0679be64e12e9217c90105671d4cdf1f4dac4ea # v1.1.0
         with:
+          detonate: "true"
           fail-on: high
           sarif-output: nhi-as-code.sarif.json
 
       - name: Run NHI-as-Code Action & Upload Metadata-Only Digest
         if: github.event_name != 'pull_request'
-        uses: theperipetycompany/nhi-as-code-action@b5d3e0554d1f1c8566681a04e4ab6d16b850ed9c # v1.0.1
+        uses: theperipetycompany/nhi-as-code-action@e0679be64e12e9217c90105671d4cdf1f4dac4ea # v1.1.0
         with:
+          detonate: "true"
           fail-on: high
           sarif-output: nhi-as-code.sarif.json
           upload-digest-url: https://nhiascode.dev/api/v1/ingests/digest
