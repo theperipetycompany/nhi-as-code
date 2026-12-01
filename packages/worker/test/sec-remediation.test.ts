@@ -54,7 +54,7 @@ describe('Stage 2 Worker Ship-Gate Security Regressions (SEC-01..SEC-41)', () =>
         await handleRequest(new Request('https://nhiascode.dev/'), local.env)
       ).text();
       assert.ok(!homeHtml.includes('github.com/apps/nhi-as-code/installations/new'));
-      assert.match(homeHtml, /href="\/docs#github-app"/);
+      assert.match(homeHtml, /href="\/docs"/);
 
       // 2. Free-tier org cannot call POST /api/v1/orgs/:org/github/setup-state (403 PLAN_LIMIT_EXCEEDED)
       await local.db
@@ -299,11 +299,11 @@ describe('Stage 2 Worker Ship-Gate Security Regressions (SEC-01..SEC-41)', () =>
         );
       };
 
-      // 1. Homepage pricing links route through authenticated /docs#billing, not raw static Polar links
+      // 1. Homepage exposes zero commercial Polar checkout links (paid SaaS tiers retired)
       const homeHtml = await (
         await handleRequest(new Request('https://nhiascode.dev/'), local.env)
       ).text();
-      assert.match(homeHtml, /href="\/docs#billing"/);
+      assert.ok(!homeHtml.includes('href="/docs#billing"'));
       assert.ok(!homeHtml.includes('buy.polar.sh'));
 
       // 2. Unconfigured POLAR_*_PRODUCT_ID -> 503 POLAR_PRODUCTS_UNCONFIGURED

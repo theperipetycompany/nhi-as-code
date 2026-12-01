@@ -42,31 +42,42 @@ describe('Starter ($49/mo) tier, /llms.txt & migration 0003 with live rows', () 
     local.close();
   });
 
-  it('GET /llms.txt returns machine-readable agent instructions with detonation, OIDC & Starter pricing', async () => {
+  it('GET /llms.txt returns machine-readable agent instructions for frozen free OSS artifact', async () => {
     const res = await worker.fetch(new Request('http://127.0.0.1:8788/llms.txt'), local.env);
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type') ?? '', /^text\/plain/i);
     const body = await res.text();
     assert.ok(body.includes('npx -y @nhiascode/cli detonate . --json'));
     assert.ok(body.includes('StringEquals'));
-    assert.ok(body.includes('$49/mo'));
+    assert.ok(body.includes('Free, Frozen Open-Source Artifact'));
+    assert.equal(body.includes('/billing/checkout'), false);
     assert.ok(body.includes('/.well-known/nhi-jwks.json'));
   });
 
-  it('Landing page & Docs expose Starter ($49/mo), Agentic CI detonation, and /llms.txt footer link', async () => {
+  it('Landing, Docs & Legal pages sunset paid SaaS tiers, reflect Maine LLC & include non-affiliation footer', async () => {
     const res = await worker.fetch(new Request('http://127.0.0.1:8788/'), local.env);
     assert.equal(res.status, 200);
     const html = await res.text();
-    assert.ok(html.includes('Starter'));
-    assert.ok(html.includes('$49'));
+    assert.ok(html.includes('Free Open-Source Artifact'));
     assert.ok(html.includes('Agentic CI'));
     assert.ok(html.includes('href="/llms.txt"'));
+    assert.ok(html.includes('Not affiliated with, endorsed by, or sponsored by GitHub, Anthropic, OpenAI, Google, or Amazon Web Services'));
+    assert.equal(html.includes('/docs#billing'), false);
+    assert.equal(html.includes('Start Starter Plan'), false);
 
     const docsRes = await worker.fetch(new Request('http://127.0.0.1:8788/docs'), local.env);
     assert.equal(docsRes.status, 200);
     const docsHtml = await docsRes.text();
     assert.ok(docsHtml.includes('detonate'));
     assert.ok(docsHtml.includes('/llms.txt'));
+    assert.equal(docsHtml.includes('id="billing"'), false);
+
+    const termsRes = await worker.fetch(new Request('http://127.0.0.1:8788/legal/terms'), local.env);
+    assert.equal(termsRes.status, 200);
+    const termsHtml = await termsRes.text();
+    assert.ok(termsHtml.includes('The Peripety Company, LLC (a Maine limited liability company)'));
+    assert.ok(termsHtml.includes('State of Maine'));
+    assert.equal(termsHtml.includes('State of Delaware'), false);
   });
 
   it('Polar webhook reconciles Starter ($49/mo) subscription into orgs.plan_tier and subscriptions', async () => {

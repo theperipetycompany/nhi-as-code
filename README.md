@@ -1,8 +1,10 @@
 # NHI-as-Code (`nhiascode.dev`)
 
-**Zero-dependency, zero-secret Non-Human Identity (NHI) governance, GhostAction blast-radius auditing, Agentic CI runtime detonation (`claude-code-action`, `codex-action`, `run-gemini-cli`), zero-wildcard AWS OIDC & GitHub App PR remediation, and Ed25519-signed SOC 2 / ISO 27001 compliance evidence.**
+> **Status: Free, Frozen Open-Source Artifact (MIT License).** Commercial SaaS plans and paid billing have been discontinued. `@nhiascode/cli`, `theperipetycompany/nhi-as-code-action`, and `@nhiascode/mcp-server` remain freely available under the MIT License ("AS IS", zero external dependencies, zero commercial SLAs).
 
-Built by [The Peripety Company](https://theperipetycompany.com) on Node.js 22+ native TypeScript and Cloudflare Workers + D1 + R2 — with **`dependencies: {}` and `devDependencies: {}` across the entire monorepo**.
+**Zero-dependency, zero-secret Non-Human Identity (NHI) governance, GhostAction blast-radius auditing, Agentic CI runtime detonation (`claude-code-action`, `codex-action`, `run-gemini-cli`), zero-wildcard AWS OIDC & GitHub App remediation previews, and offline Ed25519 compliance evidence verification.**
+
+Built by [The Peripety Company, LLC](https://theperipetycompany.com) (a Maine limited liability company) on Node.js 22+ native TypeScript — with **`dependencies: {}` and `devDependencies: {}` across the entire monorepo**. Independent open-source project; not affiliated with GitHub, Anthropic, OpenAI, Google, or AWS.
 
 ---
 
@@ -131,15 +133,9 @@ Tools exposed (zero shell execution, zero filesystem access, raw-secret rejectio
 
 ---
 
-## Pricing
+## License & Status
 
-| Tier | Monthly | Repos | Monitored NHIs | Providers | Key Capabilities |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **Free OSS** | **$0** | 1 | 25 | 2 | Local CLI (`scan` + `detonate`), GitHub Action SARIF, public Trust Badge |
-| **Starter** | **$49/mo** | 5 | 75 | 4 | 10 auto-OIDC/App PRs/mo, Ed25519 SOC 2 & Agentic-CI attestation, 60d retention |
-| **Team** | **$249/mo** | 15 | 250 | 6 | 25 auto-OIDC/App PRs/mo, Ed25519 SOC 2/ISO evidence, offboarding playbooks, 90d retention |
-| **Growth** | **$599/mo** | 75 | 1,500 | 8 | 150 PRs/mo, Vanta/Drata custom evidence export, custom policy thresholds, 365d retention |
-| **Scale** | **$1,299/mo** | Unlimited | 10,000 | 8 | Unlimited PRs, 730d audit retention, dedicated signing key options & priority support |
+Free, frozen open-source artifact under the MIT License (`The Peripety Company, LLC`). Commercial SaaS subscriptions and paid billing have been retired; there are no paid tiers, hosted SLAs, or active feature development. You may run the CLI, GitHub Action, and MCP server offline for free or fork/self-host the codebase.
 
 ---
 

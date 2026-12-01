@@ -1,7 +1,7 @@
 /**
  * `/` Landing Page with Live Interactive GhostAction Workflow & OIDC Scanner
- * (3 realistic presets, zero-secret 422 firewall, deterministic Terraform/OIDC/GitHub App/SHA-pinning preview)
- * and transparent Polar pricing tiers ($0 / $249 / $599 / $1,299) strictly aligned with enforced PLAN_LIMITS.
+ * (3 realistic presets, zero-secret 422 firewall, deterministic Terraform/OIDC/GitHub App/SHA-pinning preview).
+ * Frozen as a free, zero-maintenance MIT open-source artifact (zero commercial SaaS billing or SLAs).
  */
 
 import { escapeHtml, safeJsonForScript } from '../security.ts';
@@ -94,19 +94,20 @@ export function renderLandingHtml(env: WorkerEnv, nonce: string): string {
   const bodyHtml = `
 <section class="card" style="padding:32px;background:linear-gradient(135deg,#0f172a 0%,#0b1325 100%);">
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-    <span class="badge badge-emerald">Zero-Secret 422 Control Plane</span>
+    <span class="badge badge-emerald">Free Open-Source Artifact (MIT)</span>
+    <span class="badge">Zero External Dependencies</span>
     <span class="badge">AWS OIDC StringEquals · Zero Wildcards</span>
     <span class="badge">Agentic CI Runtime Detonation</span>
-    <span class="badge">Ed25519 Vanta / Drata Evidence</span>
   </div>
-  <h1>Deterministic OIDC Remediation, Agentic CI Runtime Detonation &amp; Signed SOC 2 Evidence.</h1>
+  <h1>Deterministic OIDC Remediation, Agentic CI Runtime Detonation &amp; Offline Ed25519 Evidence.</h1>
   <p class="muted" style="max-width:780px;font-size:1.03rem;">
-    Beyond static linters (<code>zizmor</code>, <code>snyk/agent-scan</code>, <code>ecc-agentshield</code>): NHI-as-Code generates confused-deputy-proof <code>StringEquals</code> AWS OIDC Terraform &amp; <code>create-github-app-token</code> PRs, detonates AI CI workflows (<code>claude-code-action</code>, <code>codex-action</code>, <code>run-gemini-cli</code>) against 3 orthogonal canary/taint/egress oracles, and signs verifiable Ed25519 Vanta/Drata evidence.
+    NHI-as-Code (<code>@nhiascode/cli</code>, <code>nhi-as-code-action</code>, <code>@nhiascode/mcp-server</code>) is a <strong>free, frozen open-source security toolkit</strong> (MIT License, zero commercial billing or SLAs). Generate confused-deputy-proof <code>StringEquals</code> AWS OIDC Terraform &amp; <code>create-github-app-token</code> migrations, detonate AI CI workflows (<code>claude-code-action</code>, <code>codex-action</code>, <code>run-gemini-cli</code>) against 3 orthogonal canary/taint/egress oracles, and verify Ed25519 compliance bundles offline.
   </p>
   <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px;">
     <a class="btn btn-primary" href="#scanner">Try Live OIDC &amp; GhostAction Scanner</a>
-    <a class="btn" href="/docs#github-app">Connect GitHub App</a>
+    <a class="btn" href="/docs">CLI &amp; Action Docs</a>
     <a class="btn" href="/llms.txt">llms.txt</a>
+    <a class="btn" href="https://github.com/theperipetycompany/nhi-as-code">GitHub Source (MIT)</a>
     ${
       showcaseSlug
         ? `<a class="btn" href="/trust/${escapeHtml(showcaseSlug)}">Verify Live Trust Portal</a>`
@@ -167,39 +168,18 @@ npx -y @nhiascode/cli detonate . --json   # 3 canary/taint/egress oracles + 10 A
   </div>
 </section>
 
-<section id="pricing" style="margin-top:28px;">
-  <h2>Transparent Pricing (Polar Merchant of Record)</h2>
-  <p class="muted">Start free with the zero-dependency CLI (<code>scan</code>, <code>fix-preview</code>, <code>detonate</code>) &amp; GitHub Action. Upgrade to Starter at $49/mo for automated OIDC PRs &amp; Ed25519 SOC 2 + Agentic-CI attestation.</p>
-  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
-    <div class="card">
-      <div class="badge">Free OSS</div>
-      <div class="metric" style="margin:10px 0;">$0<span class="muted" style="font-size:0.9rem;">/mo</span></div>
-      <p class="muted">1 repo · 25 NHIs · 2 providers · Unlimited local CLI (<code>scan</code>, <code>fix-preview</code>, <code>detonate</code>), Action SARIF, public trust badge.</p>
-      <a class="btn" style="width:100%;" href="/docs">Run CLI Free</a>
+<section id="open-source" class="card" style="margin-top:28px;border-color:#10b981;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+    <div>
+      <span class="badge badge-emerald">Free &amp; Frozen Open-Source Artifact</span>
+      <h2 style="margin-top:10px;">100% Free MIT Open Source — No Paid Plans, Billing, or Commercial SLAs</h2>
+      <p class="muted" style="max-width:780px;">
+        NHI-as-Code has been retired as a commercial SaaS service and preserved as a <strong>free, zero-dependency, frozen open-source artifact</strong>. Use <code>npx @nhiascode/cli</code>, <code>theperipetycompany/nhi-as-code-action</code>, and <code>@nhiascode/mcp-server</code> locally or in your own CI pipelines with zero subscriptions, zero API keys, and zero external npm dependencies. Provided strictly "AS IS" under the MIT License with no commercial support or SLAs.
+      </p>
     </div>
-    <div class="card" style="border-color:#10b981;">
-      <div class="badge badge-emerald">Starter · Self-Serve</div>
-      <div class="metric" style="margin:10px 0;">$49<span class="muted" style="font-size:0.9rem;">/mo</span></div>
-      <p class="muted">5 repos · 75 NHIs · 4 providers · 10 auto-OIDC/App/SHA-pin PRs/mo · Ed25519 SOC 2 &amp; Agentic-CI attestation bundles.</p>
-      <a class="btn btn-primary" style="width:100%;" href="/docs#billing">Start Starter Plan</a>
-    </div>
-    <div class="card">
-      <div class="badge badge-emerald">Team</div>
-      <div class="metric" style="margin:10px 0;">$249<span class="muted" style="font-size:0.9rem;">/mo</span></div>
-      <p class="muted">15 repos · 250 NHIs · 6 providers · 25 auto-OIDC PRs/mo · Ed25519 SOC 2 &amp; ISO 27001 bundles, offboarding playbooks.</p>
-      <a class="btn btn-primary" style="width:100%;" href="/docs#billing">Start Team Plan</a>
-    </div>
-    <div class="card" style="border-color:#38bdf8;">
-      <div class="badge badge-emerald">Growth</div>
-      <div class="metric" style="margin:10px 0;">$599<span class="muted" style="font-size:0.9rem;">/mo</span></div>
-      <p class="muted">75 repos · 1,500 NHIs · 8 providers · 150 auto-OIDC PRs/mo · Ed25519 bundles + Vanta &amp; Drata custom evidence export.</p>
-      <a class="btn btn-primary" style="width:100%;" href="/docs#billing">Start Growth Plan</a>
-    </div>
-    <div class="card">
-      <div class="badge">Scale</div>
-      <div class="metric" style="margin:10px 0;">$1,299<span class="muted" style="font-size:0.9rem;">/mo</span></div>
-      <p class="muted">Unlimited repos · 10,000 NHIs · 8 providers · Unlimited auto-OIDC PRs · Vanta &amp; Drata export, hash-chained audit logs.</p>
-      <a class="btn" style="width:100%;" href="/docs#billing">Start Scale Plan</a>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a class="btn btn-primary" href="/docs">Run CLI &amp; GitHub Action Free</a>
+      <a class="btn" href="https://github.com/theperipetycompany/nhi-as-code">View Source on GitHub</a>
     </div>
   </div>
 </section>

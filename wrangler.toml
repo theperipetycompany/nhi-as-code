@@ -24,9 +24,8 @@ enabled = true
 head_sampling_rate = 0.05
 
 [triggers]
-# Every 6 hours & daily 03:00 UTC: prune expired rate_limits / webhook_deliveries / admin_sessions / >90d canary_runs,
-# verify D1 liveness, Ed25519 signing round-trip, raw-secret 422 firewall, and incremental audit-chain integrity.
-crons = ["0 */6 * * *", "0 3 * * *"]
+# Scheduled crons disabled (frozen as $0-maintenance open-source artifact; zero idle Worker/D1 compute).
+crons = []
 
 [[d1_databases]]
 binding = "DB"

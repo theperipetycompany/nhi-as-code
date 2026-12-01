@@ -46,5 +46,5 @@ Apply each failed finding's `remediationPatch` (`filePath`, `content`) directly,
 - `4` — Auth error or live production secret detected by preflight gate (unset secret and retry)
 - `10` — `--dry-run` passed cleanly
 
-## Remote Org-Level Automation & SOC 2 Evidence
-For multi-repo automated OIDC PRs, offboarding playbooks, and Ed25519-signed Vanta/Drata SOC 2 + Agentic-CI attestation bundles (Starter $49/mo · Team $249/mo · Growth $599/mo · Scale $1,299/mo), connect `@nhiascode/mcp-server` or upload metadata-only digests via `theperipetycompany/nhi-as-code-action@e0679be64e12e9217c90105671d4cdf1f4dac4ea` (`v1.1.0`). Docs: https://nhiascode.dev/llms.txt
+## Open-Source Status
+`@nhiascode/cli`, `@nhiascode/mcp-server`, and `theperipetycompany/nhi-as-code-action@e0679be64e12e9217c90105671d4cdf1f4dac4ea` (`v1.1.0`) are free, frozen MIT open-source artifacts (zero commercial billing or SLAs). Docs: https://nhiascode.dev/llms.txt

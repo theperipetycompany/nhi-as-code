@@ -7,9 +7,9 @@ import { renderLayout } from './layout.ts';
 export function renderDocsPageHtml(showcaseOrgSlug?: string): string {
   const bodyHtml = `
 <section class="card">
-  <span class="badge">Documentation &amp; Quickstart</span>
-  <h1 style="margin-top:10px;">CLI, GitHub Action, MCP Server &amp; Control-Plane API</h1>
-  <p class="muted">Everything runs zero-dependency on Node 22+ and Cloudflare Workers.</p>
+  <span class="badge badge-emerald">Free Open-Source Artifact (MIT · Frozen)</span>
+  <h1 style="margin-top:10px;">CLI, GitHub Action, MCP Server &amp; Stateless Scanner Docs</h1>
+  <p class="muted">Zero external dependencies on Node 22+. Commercial SaaS billing has been retired — <code>@nhiascode/cli</code>, <code>nhi-as-code-action</code>, and <code>@nhiascode/mcp-server</code> remain available as a free, frozen open-source toolkit with no commercial SLAs.</p>
 </section>
 
 <section class="card">
@@ -71,21 +71,14 @@ npx -y @nhiascode/cli verify evidence.json --pubkey jwks.json --json</code></pre
         <tr><td><code>GET /api/v1/orgs/:org/evidence</code></td><td>Bearer API Key</td><td>Ed25519-signed SOC 2 &amp; ISO 27001 bundle + Vanta &amp; Drata custom evidence JSON (plan-gated).</td></tr>
         <tr><td><code>POST /api/v1/orgs/:org/remediate</code></td><td>Bearer API Key</td><td>Creates SHA-pinned OIDC, GitHub App, or action-pinning PR for a verified opted-in installation.</td></tr>
         <tr><td><code>POST /api/v1/orgs/:org/offboard</code></td><td>Bearer API Key</td><td>Generates prioritized, human-reviewed employee offboarding revocation playbook (HMAC-only owner hashing).</td></tr>
-        <tr><td><code>POST /api/v1/orgs/:org/github/setup-state</code></td><td>Bearer API Key (Team+)</td><td>Issues a 15-minute single-use setup state token + GitHub App install URL bound to your tenant.</td></tr>
-        <tr><td><code>GET /api/v1/github/setup-callback</code></td><td>State + OAuth Code</td><td>Exchanges GitHub OAuth <code>code</code>, verifies user ownership &amp; org admin role, and binds the installation to your tenant.</td></tr>
-        <tr><td><code>POST /api/v1/orgs/:org/billing/checkout</code></td><td>Bearer API Key</td><td>Creates a signed Polar checkout session embedding an HMAC-SHA256 <code>org_binding_token</code> for your tenant.</td></tr>
       </tbody>
     </table>
   </div>
 </section>
 
-<section class="card" id="billing">
-  <h2>5. Authenticated Polar Billing Checkout</h2>
-  <p class="muted">Paid plans (Starter $49/mo, Team $249/mo, Growth $599/mo, Scale $1,299/mo) are initiated exclusively via <code>POST /api/v1/orgs/:org/billing/checkout</code> with a valid organization API key so every Polar subscription carries a server-signed HMAC-SHA256 <code>org_binding_token</code> verified on webhook delivery.</p>
-  <pre><code>curl -X POST https://nhiascode.dev/api/v1/orgs/YOUR_ORG/billing/checkout \\
-  -H "Authorization: Bearer $NHI_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"planTier":"starter"}'</code></pre>
+<section class="card">
+  <h2>5. Open-Source Status &amp; Self-Hosting</h2>
+  <p class="muted">Paid cloud plans and commercial billing have been discontinued. You can run the CLI, GitHub Action, and MCP server completely offline for free under the MIT License, or fork and self-host the Cloudflare Worker from <a href="https://github.com/theperipetycompany/nhi-as-code">github.com/theperipetycompany/nhi-as-code</a>. Provided "AS IS" with no commercial SLAs or ongoing maintenance commitments.</p>
 </section>
 `;
 

@@ -31,28 +31,28 @@ export function renderLegalPageHtml(
       bodyHtml: `
 <section class="card">
   <h1>Terms of Service</h1>
-  <p class="muted">Effective Date: November 27, 2026 · Operator: The Peripety Company (NHI-as-Code) · Contact: <code>${contactEmail}</code></p>
+  <p class="muted">Effective Date: December 1, 2026 · Operator: The Peripety Company, LLC (a Maine limited liability company) · Contact: <code>${contactEmail}</code></p>
 
   <h2>1. Service Scope &amp; Non-Destructive Operation</h2>
-  <p class="muted">NHI-as-Code provides metadata-only Non-Human Identity governance, GhostAction workflow auditing, OIDC/GitHub App/SHA-pinning remediation Pull Requests, offboarding playbooks, and Ed25519-signed compliance evidence. All remediation PRs and offboarding playbooks are advisory and require customer review before merging or executing.</p>
+  <p class="muted">NHI-as-Code is a free, frozen open-source security toolkit (<code>@nhiascode/cli</code>, <code>nhi-as-code-action</code>, <code>@nhiascode/mcp-server</code>, and the stateless browser scanner at <code>nhiascode.dev</code>) providing metadata-only Non-Human Identity auditing, Agentic CI runtime detonation, OIDC/GitHub App/SHA-pinning remediation previews, and offline Ed25519 verification. All generated patches and playbooks are advisory and require human review before applying.</p>
 
   <h2>2. Zero-Secret Submission Policy &amp; Acceptable Use</h2>
-  <p class="muted">Customers agree never to transmit raw credentials, private keys, or live secrets to the NHI-as-Code control plane. Our Raw-Secret Rejection Firewall automatically refuses detected raw secret payloads with HTTP 422. You may not attempt unauthorized cross-tenant access, abuse rate limits, scan systems you do not own or have authorization to assess, or interfere with service availability.</p>
+  <p class="muted">Users agree never to transmit raw credentials, private keys, or live secrets to <code>nhiascode.dev</code>. Our Raw-Secret Rejection Firewall automatically refuses detected raw secret payloads with HTTP 422. You may not attempt unauthorized access, abuse rate limits, scan systems you do not own or have authorization to assess, or interfere with site availability.</p>
 
-  <h2>3. Billing, Plans &amp; Subscriptions</h2>
-  <p class="muted">Paid Starter ($49/mo), Team ($249/mo), Growth ($599/mo), and Scale ($1,299/mo) subscriptions are processed by Polar as Merchant of Record, who handles invoicing, tax collection, and payment disputes. Subscriptions renew automatically unless cancelled prior to the renewal date, with paid plan access continuing through the end of the active billing period.</p>
+  <h2>3. Free Open-Source Software (No Commercial Plans or SLAs)</h2>
+  <p class="muted">Commercial SaaS subscriptions and paid billing have been discontinued. The CLI, GitHub Action, MCP server, and public source code are licensed free of charge under the MIT License with zero commercial fees, zero uptime guarantees, and zero service-level agreements (SLAs).</p>
 
-  <h2>4. Suspension &amp; Termination</h2>
-  <p class="muted">Either party may terminate access at any time. Upon cancellation or termination, customers may export their signed evidence bundles prior to account closure. We may suspend accounts that violate acceptable use or pose an active security risk.</p>
+  <h2>4. Availability &amp; Discontinuation</h2>
+  <p class="muted">The hosted stateless scanner at <code>nhiascode.dev</code> is provided on a best-effort basis and may be modified, rate-limited, or discontinued at any time without notice. The open-source CLI and GitHub Action operate completely offline without requiring hosted infrastructure.</p>
 
   <h2>5. Warranty Disclaimer</h2>
-  <p class="muted">THE SERVICE AND GENERATED REMEDIATION ARTIFACTS ARE PROVIDED "AS IS" AND "AS AVAILABLE" WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. SECURITY AUDITING AND COMPLIANCE EVIDENCE DO NOT GUARANTEE ABSENCE OF VULNERABILITIES OR AUDIT CERTIFICATION.</p>
+  <p class="muted">THE SOFTWARE, HOSTED SCANNER, AND GENERATED REMEDIATION ARTIFACTS ARE PROVIDED "AS IS" AND "AS AVAILABLE" WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. SECURITY AUDITING AND COMPLIANCE EVIDENCE DO NOT GUARANTEE ABSENCE OF VULNERABILITIES OR AUDIT CERTIFICATION.</p>
 
   <h2>6. Limitation of Liability</h2>
-  <p class="muted">TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE PERIPETY COMPANY SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, DATA, OR REVENUE. AGGREGATE LIABILITY FOR ANY CLAIM ARISING OUT OF THE SERVICE SHALL NOT EXCEED THE FEES PAID BY YOU FOR THE SERVICE IN THE TWELVE (12) MONTHS PRECEDING THE CLAIM.</p>
+  <p class="muted">TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE PERIPETY COMPANY, LLC SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, DATA, OR REVENUE. AGGREGATE LIABILITY FOR ANY CLAIM ARISING OUT OF THE SOFTWARE OR SITE SHALL NOT EXCEED THE FEES PAID BY YOU IN THE TWELVE (12) MONTHS PRECEDING THE CLAIM (OR ZERO DOLLARS FOR FREE OPEN-SOURCE USE).</p>
 
   <h2>7. Governing Law &amp; Legal Contact</h2>
-  <p class="muted">These Terms are governed by the laws of the State of Delaware, United States, excluding its conflict-of-law principles. Direct legal or contractual inquiries to <code>${contactEmail}</code>.</p>
+  <p class="muted">These Terms are governed by the laws of the State of Maine, United States, excluding its conflict-of-law principles. Direct legal or contractual inquiries to <code>${contactEmail}</code>.</p>
 </section>`,
     });
   }
@@ -65,22 +65,22 @@ export function renderLegalPageHtml(
       bodyHtml: `
 <section class="card">
   <h1>Privacy Policy</h1>
-  <p class="muted">Effective Date: November 27, 2026 · Data Minimization by Design · Privacy Contact: <code>${contactEmail}</code></p>
+  <p class="muted">Effective Date: December 1, 2026 · Operator: The Peripety Company, LLC (a Maine limited liability company) · Privacy Contact: <code>${contactEmail}</code></p>
 
   <h2>1. Metadata-Only Storage &amp; Zero Plaintext Email PII</h2>
-  <p class="muted">NHI-as-Code stores strictly metadata-only machine identity records, salted HMAC-SHA256 resource fingerprints, compliance assessments, and hash-chained audit logs. Raw customer secrets and repository source code files are never stored. Owner emails referenced in inventory digests or offboarding playbooks are immediately stripped and stored solely as salted HMAC-SHA256 hashes (<code>ownerEmailHash</code>) in D1, R2, and audit logs.</p>
+  <p class="muted">NHI-as-Code is designed for offline local execution via <code>@nhiascode/cli</code> and <code>nhi-as-code-action</code>. The hosted stateless workflow scanner processes pasted YAML strictly in memory and never persists repository source code or raw secrets. Any legacy organizational metadata stores only salted HMAC-SHA256 resource fingerprints and hashed identifiers (<code>ownerEmailHash</code>) — never raw credentials or plaintext email PII.</p>
 
   <h2>2. Privacy-Preserving Rate Limiting &amp; Essential Cookies</h2>
-  <p class="muted">Client IP addresses used for abuse prevention are salted and hashed with SHA-256 prior to storage in D1 rate-limit counters (1-hour retention window, pruned automatically every 6 hours). Public pages set zero tracking or advertising cookies. The operator admin console sets a single strictly necessary <code>HttpOnly; Secure; SameSite=Strict</code> session cookie (<code>__Host-nhi_admin</code>) solely for operator authentication.</p>
+  <p class="muted">Client IP addresses used for abuse prevention are salted and hashed with SHA-256 prior to storage in D1 rate-limit counters. Public pages set zero tracking or advertising cookies. The operator admin console sets a single strictly necessary <code>HttpOnly; Secure; SameSite=Strict</code> session cookie (<code>__Host-nhi_admin</code>) solely for operator authentication.</p>
 
-  <h2>3. Subprocessors</h2>
-  <p class="muted">We use the following infrastructure subprocessors to operate the service: <strong>Cloudflare, Inc.</strong> (Workers edge compute, D1 database, R2 object storage), <strong>Polar Software, Inc.</strong> (Merchant of Record billing and subscription webhooks), <strong>GitHub, Inc.</strong> (GitHub App installation API and opt-in remediation PRs), and <strong>Resend, Inc.</strong> (optional operational alert emails).</p>
+  <h2>3. Infrastructure Subprocessors</h2>
+  <p class="muted">The static documentation and stateless workflow scanner at <code>nhiascode.dev</code> are hosted on <strong>Cloudflare, Inc.</strong> (Workers edge compute). Commercial SaaS billing via Polar has been retired.</p>
 
   <h2>4. Data Retention</h2>
-  <p class="muted">Rate-limit counters expire after 1 hour (pruned every 6 hours); webhook delivery deduplication records expire after 7 days; GitHub App setup states expire after 15 minutes; admin sessions expire after 2 hours; canary health records are pruned after 90 days. Inventory snapshots, signed evidence bundles, and append-only audit logs are retained for the active lifetime of the customer organization or until deletion is requested.</p>
+  <p class="muted">Stateless browser workflow scans are not persisted. Any legacy control-plane operational tables enforce strict TTL ceilings: rate-limit windows expire after 1 hour, webhook deduplication records after 7 days, admin sessions after 2 hours, and canary health records after 90 days. You may request deletion of any legacy organizational metadata by emailing <code>${contactEmail}</code>.</p>
 
   <h2>5. Public Trust Portals (Opt-In Only)</h2>
-  <p class="muted">Organization trust portals (<code>/trust/:org</code>) and SVG badges (<code>/badge/:org.svg</code>) are disabled by default and served only when explicitly opted in by the organization.</p>
+  <p class="muted">Organization trust portals (<code>/trust/:org</code>) and SVG badges (<code>/badge/:org.svg</code>) are disabled by default and served only when explicitly opted in.</p>
 
   <h2>6. Your Privacy Rights (GDPR / CCPA)</h2>
   <p class="muted">Depending on your jurisdiction, you may request access to, export of, correction of, or deletion of organizational account metadata by emailing <code>${contactEmail}</code>. We do not sell or share personal information for cross-context behavioral advertising.</p>
